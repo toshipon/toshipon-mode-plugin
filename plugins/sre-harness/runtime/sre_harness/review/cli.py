@@ -129,7 +129,16 @@ def _analyze(args, env, out):
 def _classify(args, env, out):
     run_dir = paths.open_run(paths.state_root(env), args.run)
     session = _session(args, run_dir, env, rules=True)
-    summary = classify_stage.classify(run_dir, Path(args.existing_rules), session)
+    summary = classify_stage.classify(
+        run_dir, Path(args.existing_rules), session, args.skip_rules_over_limit
+    )
+    left_out = summary.get("rule_files_over_limit")
+    if left_out:
+        print(
+            f"note: {len(left_out)} rule file(s) were left out for a size limit; no conflict "
+            "with them was looked for (rule_files_over_limit in the summary).",
+            file=sys.stderr,
+        )
     print(json.dumps(summary, indent=2), file=out)
     return EXIT_OK
 
@@ -355,6 +364,15 @@ def register(groups):
     _backend_options(classify)
     classify.add_argument(
         "--existing-rules", required=True, help="directory of Markdown rule files (read only)"
+    )
+    classify.add_argument(
+        "--skip-rules-over-limit",
+        action="store_true",
+        help=(
+            "leave out, and list, a rule file over "
+            f"{classify_stage.MAX_RULE_FILE_BYTES} bytes and the files that would take the "
+            f"total over {classify_stage.MAX_RULES_BYTES} bytes (default: stop with exit 2)"
+        ),
     )
     classify.set_defaults(handler=_timed("classify", _classify))
 
