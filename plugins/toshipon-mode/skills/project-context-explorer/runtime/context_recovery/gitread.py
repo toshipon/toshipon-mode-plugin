@@ -86,7 +86,11 @@ def resolve(root, revision):
 def head(root):
     out = git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     if not out:
-        raise Refusal(f"not a git repository with a commit: {root}")
+        raise Refusal(
+            f"HEAD does not resolve to a commit in {root} (not a git repository, no commit yet,"
+            " or a mirror whose HEAD names a branch it does not have); pass --at-revision <commit"
+            " sha> to read at that commit"
+        )
     return out.strip()
 
 

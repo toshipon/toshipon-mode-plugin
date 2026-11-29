@@ -7,8 +7,8 @@ import re
 import sys
 from pathlib import Path
 
+from . import gitread, learning
 from . import index as ix
-from . import learning
 from .base import Refusal, dump, project_dir, read_json, read_text, write_private
 from .claims import verify
 from .evidence import Evidence
@@ -47,6 +47,23 @@ class Workspace:
         write_private(self.index_path, dump(index))
 
 
+def _revision(root, given):
+    """The commit to read sources at: the one given, checked, or None for HEAD."""
+    if given is None:
+        return None
+    resolved = gitread.resolve(root, given)
+    if resolved is None:
+        raise Refusal(f"--at-revision is not a commit in the repository: {given}")
+    return resolved
+
+
+def _claims(path):
+    """Claims as a list, or as {"claims": [...]} (the bundled example and the review
+    explanation carry them that way, next to other fields)."""
+    value = read_json(path, "claims")
+    return value["claims"] if isinstance(value, dict) and "claims" in value else value
+
+
 def _exploration(space, args):
     if not args.entity and not args.question:
         raise Refusal("give --entity, --question or both")
@@ -63,6 +80,7 @@ def _exploration(space, args):
 def _run(args):
     space = Workspace(args.root, args.scope)
     command = args.command
+    at = _revision(space.root, args.at_revision)
     if command == "path":
         return {"home": str(space.home), "index": str(space.index_path)}
     if command == "sources":
@@ -83,7 +101,7 @@ def _run(args):
             rows.sort(key=lambda entity: entity["id"])
             return {"entities": rows[: args.limit], "more": max(0, len(rows) - args.limit)}
         before = set(index["entities"])
-        space.save(ix.upsert(index, entities, space.root))
+        space.save(ix.upsert(index, entities, space.root, at))
         names = [entity["id"] for entity in entities]
         return {
             "added": sorted(set(names) - before),
@@ -91,24 +109,24 @@ def _run(args):
             "entities": len(index["entities"]),
         }
     if command == "check":
-        return ix.check(space.index(), space.root)
+        return ix.check(space.index(), space.root, at)
     if command == "overview":
         index = space.index()
-        return overview(index, ix.check(index, space.root)["findings"], args.per_section)
+        return overview(index, ix.check(index, space.root, at)["findings"], args.per_section)
     if command == "explore":
         return _exploration(space, args)
     if command == "evidence":
         return space.evidence.add(args.locator, args.revision, read_text(args.file, "source text"))
     if command == "claims":
-        return verify(read_json(args.file, "claims"), space.evidence.resolve)
+        return verify(_claims(args.file), space.evidence.resolve)
     if command == "packet":
-        claims = read_json(args.claims, "claims") if args.claims else []
+        claims = _claims(args.claims) if args.claims else []
         if claims:
             report = verify(claims, space.evidence.resolve)
             if report["unsupported"]:
                 problems = [p for result in report["results"] for p in result["problems"]]
                 raise Refusal("a packet carries only claims whose evidence reads back", problems)
-        findings = ix.check(space.index(), space.root)["findings"]
+        findings = ix.check(space.index(), space.root, at)["findings"]
         packet = build(
             _exploration(space, args),
             question=args.question or "",
@@ -142,7 +160,7 @@ def _run(args):
         return learning.weak_areas(space.learning_path)
     index = space.index()
     out = outside_repository(args.out) if args.out else space.home / "explorer.html"
-    write_private(out, render(index, ix.check(index, space.root), args.title))
+    write_private(out, render(index, ix.check(index, space.root, at), args.title))
     return {"written": str(out), "entities": len(index["entities"])}
 
 
@@ -160,6 +178,10 @@ def parser():
     top = argparse.ArgumentParser(prog="context-explorer")
     top.add_argument("--root", default=".", help="project root (a git work tree)")
     top.add_argument("--scope", default="default", help="name of the index inside the project")
+    top.add_argument(
+        "--at-revision",
+        help="commit sha to read sources at (default HEAD; needed when HEAD does not resolve)",
+    )
     commands = top.add_subparsers(dest="command", required=True)
     commands.add_parser("path")
     commands.add_parser("sources").add_argument("--file", required=True)

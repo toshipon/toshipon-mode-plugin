@@ -42,6 +42,7 @@ DECISION_STATUSES = ("proposed", "approved", "rejected", "superseded", "unresolv
 SOURCE_CATEGORIES = ("git", "pull_requests", "documents", "meeting_notes", "chat", "tickets")
 RATIONALE_RELATIONS = frozenset({"decided_by", "discussed_in", "implements", "refines"})
 MAX_DESCRIPTION = 240
+REGISTRY_DOCUMENTS = "spec-document"  # the `doc:` source name of a document of an sre-harness run
 _ID = re.compile(r"^[A-Za-z][A-Za-z0-9_.:-]{0,79}$")
 _ENTITY_KEYS = {
     "id",
@@ -149,15 +150,16 @@ def stamp(entity, root, revision):
     }
 
 
-def upsert(index, entities, root):
-    """Add or replace entities. All of them are checked before any is stored."""
+def upsert(index, entities, root, revision=None):
+    """Add or replace entities. All of them are checked before any is stored. A git source
+    without a revision is stamped at `revision`, or at HEAD when none is given."""
     if not isinstance(entities, list):
         raise Refusal("entities must be a list")
     problems = [problem for entity in entities for problem in check_entity(entity)]
     if problems:
         raise Refusal("entities do not follow the contract", problems)
     needs_stamp = any(e.get("source") and "revision" not in e["source"] for e in entities)
-    revision = head(root) if needs_stamp else None
+    revision = (revision or head(root)) if needs_stamp else None
     for entity in entities:
         entity = stamp(entity, root, revision)
         entity = redact({**entity, "description": " ".join(clean(entity["description"]).split())})
@@ -203,10 +205,17 @@ def _short(text):
     return text if len(text) <= MAX_DESCRIPTION else text[: MAX_DESCRIPTION - 1] + "…"
 
 
+_RUN_DOCUMENT = re.compile(r"^(DOC-[0-9]{4,})#(S[0-9]{1,6})$")
+
+
 def _registry_source(record):
-    """The first piece of evidence of a registry record that names a file at a commit."""
-    for evidence in record.get("evidence", []):
-        match = re.match(r"^([0-9a-f]{40}):([^#]+)(?:#L([0-9]+))?", evidence.get("ref", ""))
+    """The first piece of evidence of a registry record that names a file at a commit. Without
+    one, the first that names a section of a document of the run (`DOC-0001#S2`, what `spec
+    extract` writes) as `doc:spec-document:DOC-0001/S2`: the text is in the run's documents.jsonl,
+    so `check` counts it as not checked instead of reporting a decision without a source."""
+    refs = [evidence.get("ref", "") for evidence in record.get("evidence", [])]
+    for ref in refs:
+        match = re.match(r"^([0-9a-f]{40}):([^#]+)(?:#L([0-9]+))?", ref)
         if match:
             line = f"#L{match[3]}" if match[3] else ""
             try:
@@ -214,6 +223,10 @@ def _registry_source(record):
             except Refusal:
                 continue
             return {"locator": f"git:{match[2]}{line}", "revision": match[1]}
+    for ref in refs:
+        match = _RUN_DOCUMENT.match(ref)
+        if match:
+            return {"locator": f"doc:{REGISTRY_DOCUMENTS}:{match[1]}/{match[2]}"}
     return None
 
 
@@ -284,12 +297,13 @@ def edges(index):
     ]
 
 
-def check(index, root):
+def check(index, root, revision=None):
     """Gaps, stale references and conflicts, found by rule. Nothing here is inferred: a
-    missing rationale is reported as missing, never filled in from the configuration."""
+    missing rationale is reported as missing, never filled in from the configuration.
+    Sources are read at `revision`, or at HEAD when none is given."""
     findings = []
     entities = index["entities"]
-    revision = head(root)
+    revision = revision or head(root)
     not_checked = 0
     for entity in entities.values():
         name = entity["id"]
@@ -371,4 +385,10 @@ def check(index, root):
                     "detail": f"{source['category']}: not reachable from this session",
                 }
             )
-    return {"head": revision, "findings": findings, "not_checked": not_checked}
+    kinds = [finding["kind"] for finding in findings]
+    return {
+        "head": revision,
+        "by_kind": {kind: kinds.count(kind) for kind in sorted(set(kinds))},
+        "findings": findings,
+        "not_checked": not_checked,
+    }
