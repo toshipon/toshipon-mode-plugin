@@ -103,6 +103,7 @@ def _session(args, run_dir, env, rules=False):
         timeout=args.timeout,
         model=args.model,
         env=env,
+        answers=args.answers,
     )
     if args.backend == "claude":
         extra = " and existing rule files" if rules else ""
@@ -285,7 +286,14 @@ def _backend_options(parser):
         "--backend",
         required=True,
         choices=llm.BACKENDS,
-        help="claude sends PR text, comments and diffs to Anthropic; stub is fixed rules, no model",
+        help="claude sends PR text, comments and diffs to Anthropic; stub is fixed rules, no "
+        "model; file reads answers the calling session wrote (--answers) and sends nothing",
+    )
+    parser.add_argument(
+        "--answers",
+        help="required with file: directory the calling session writes answers to, one JSON "
+        "file per prompt (<prompt sha256>.json); a missing answer writes its request into "
+        "the run and stops with exit 1",
     )
     parser.add_argument("--auth-mode", choices=llm.AUTH_MODES, help="required with claude")
     parser.add_argument(
