@@ -80,7 +80,7 @@ $RC status
 
 | 項目 | 結果 | 測った対象 |
 |---|---|---|
-| 進行・照合・枠のテスト | 44 件が通過（`python3 -m unittest discover -s tests`） | 合成データ |
+| 進行・照合・枠のテスト | 45 件が通過（`python3 -m unittest discover -s tests`） | 合成データ |
 | 存在しない引用を含む説明の拒否 | 1 件中 1 件を拒否、正しい説明 1 件を受理 | 合成データ |
 | 理解にかかる時間（TTU） | 未測定 | — |
 | 実際の agent が書く説明の unsupported claim の割合 | 未測定 | — |

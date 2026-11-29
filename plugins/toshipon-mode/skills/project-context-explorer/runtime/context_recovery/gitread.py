@@ -30,6 +30,7 @@ def git(root, *args):
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_NO_LAZY_FETCH": "1",
+        "GIT_LITERAL_PATHSPECS": "1",  # a path names one file; `*`, `?`, `[` and `:(` are not magic
         "LC_ALL": "C",
     }
     for configured_program in ("GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS", "GIT_PAGER"):

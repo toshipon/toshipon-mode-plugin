@@ -642,6 +642,21 @@ class ReviewFindings(ReviewCase):
         self.assertIsNone(comment["path"])
         self.assertIn("instruction_like=yes", comment["path_untrusted"].splitlines()[0])
 
+    def test_a_path_with_glob_characters_names_one_file_not_a_pattern(self):
+        threads = [{"id": 10, "user": {"login": "reviewer-a"}, "path": "infra/*", "body": "b"}]
+        self.ok(
+            "start",
+            "--base",
+            self.base,
+            "--head",
+            self.head,
+            "--threads",
+            self.write("t.json", threads),
+        )
+        thread = self.ok("next")["thread"]
+        self.assertIn("path_untrusted", thread["comments"][0])
+        self.assertNotIn("diff", thread)  # no file is literally named `infra/*`
+
     def test_a_path_too_long_to_be_one_is_dropped(self):
         threads = [{"id": 9, "path": "d/" + "あ" * rs.MAX_PATH, "body": "b"}]
         self.assertIsNone(rs.parse_threads(threads)[0]["comments"][0]["path"])
