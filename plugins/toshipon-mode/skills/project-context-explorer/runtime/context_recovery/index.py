@@ -158,7 +158,12 @@ def upsert(index, entities, root, revision=None):
     problems = [problem for entity in entities for problem in check_entity(entity)]
     if problems:
         raise Refusal("entities do not follow the contract", problems)
-    needs_stamp = any(e.get("source") and "revision" not in e["source"] for e in entities)
+    needs_stamp = any(
+        e.get("source")
+        and "revision" not in e["source"]
+        and parse_locator(e["source"]["locator"])["kind"] == "git"
+        for e in entities
+    )
     revision = (revision or head(root)) if needs_stamp else None
     for entity in entities:
         entity = stamp(entity, root, revision)

@@ -75,7 +75,7 @@ python3 plugins/toshipon-mode/skills/project-context-explorer/examples/synthetic
 | 仕込んだ unsupported claim の検出 | 4 件中 4 件 | `claims.json` の手作業のラベルと `claims check` の判定を比べた |
 | 正しい主張の誤った拒否 | 6 件中 0 件 | 同上 |
 | 探索が返す量 | 2000 entity の索引でも 5 件、6000 文字未満 | `tests/test_retrieval.py` |
-| テスト | 105 件が通過（`python3 -m unittest discover -s tests`） | 合成データ |
+| テスト | 106 件が通過（`python3 -m unittest discover -s tests`） | 合成データ |
 | HTML の描画 | payload は実行されず、構成図と詳細が出る | headless Chrome（`--dump-dom` と screenshot）で 1 度だけ手で確かめた。CI では動かしていない |
 | 理解にかかる時間（TTU） | 未測定 | — |
 | 実際の agent が書く主張の unsupported claim rate | 未測定 | — |

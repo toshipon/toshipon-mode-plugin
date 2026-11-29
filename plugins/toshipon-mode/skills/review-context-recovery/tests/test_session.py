@@ -476,6 +476,39 @@ class Threads(ReviewCase):
         )
         self.assertEqual(threads[0]["comments"][0]["author"], "unknown")
 
+    def test_neutral_comments_keep_the_order_they_are_listed_in(self):
+        neutral = {
+            "threads": [
+                {
+                    "path": "a.py",
+                    "comments": [
+                        {"id": 10, "body": "root", "created_at": "2026-03-05T02:00:00Z"},
+                        {"id": 11, "body": "reply", "created_at": "2026-03-05T01:00:00Z"},
+                        {"id": 9, "body": "later reply"},
+                    ],
+                }
+            ]
+        }
+        (thread,) = rs.parse_threads(neutral)
+        self.assertEqual((thread["id"], [c["id"] for c in thread["comments"]]), (10, [10, 11, 9]))
+        self.assertNotIn("position", thread["comments"][0])
+
+    def test_a_comment_id_used_twice_in_the_neutral_form_is_refused(self):
+        twice = {
+            "threads": [
+                {"path": "a.py", "comments": [{"id": 1, "body": "a"}, {"id": 2, "body": "b"}]},
+                {"path": "b.py", "comments": [{"id": 1, "body": "c"}]},
+            ]
+        }
+        with self.assertRaises(Refusal) as refused:
+            rs.parse_threads(twice)
+        self.assertIn("comment id 1 is used more than once", str(refused.exception))
+
+    def test_a_neutral_comment_keeps_its_own_path_when_the_thread_names_none(self):
+        neutral = {"threads": [{"comments": [{"id": 20, "path": "a.py", "line": 3, "body": "b"}]}]}
+        comment = rs.parse_threads(neutral)[0]["comments"][0]
+        self.assertEqual((comment["path"], comment["line"]), ("a.py", 3))
+
     def test_a_neutral_thread_without_comments_is_refused(self):
         for broken in (
             {"threads": [{"path": "a.py", "comments": []}]},
@@ -656,6 +689,20 @@ class ReviewFindings(ReviewCase):
         thread = self.ok("next")["thread"]
         self.assertIn("path_untrusted", thread["comments"][0])
         self.assertNotIn("diff", thread)  # no file is literally named `infra/*`
+
+    def test_a_path_a_shell_would_expand_or_unquote_is_dropped(self):
+        for path in (
+            'x"; touch PWN; echo ".md',
+            "docs/$(id).md",
+            "docs/`id`.md",
+            "docs/it's.md",
+            "docs\\a.md",
+        ):
+            with self.subTest(path):
+                parsed = rs.parse_threads([{"id": 1, "path": path, "body": "b"}])
+                self.assertIsNone(parsed[0]["comments"][0]["path"])
+        kept = rs.parse_threads([{"id": 1, "path": "docs/[案] 設計(v2).md", "body": "b"}])
+        self.assertEqual(kept[0]["comments"][0]["path"], "docs/[案] 設計(v2).md")
 
     def test_a_path_too_long_to_be_one_is_dropped(self):
         threads = [{"id": 9, "path": "d/" + "あ" * rs.MAX_PATH, "body": "b"}]

@@ -44,6 +44,11 @@ class UnresolvableHead(ExplorerCase):
         stamped = {e["id"]: e for e in shown}["PROP-max"]
         self.assertEqual(stamped["source"]["revision"], self.base)
 
+    def test_importing_a_registry_without_git_sources_needs_no_head(self):
+        registry = RegistryEvidence.registry(self, 2)
+        added = self.ok("index", "import-registry", "--decisions", self.write("d.json", registry))
+        self.assertEqual(sorted(added["added"] + added["replaced"]), ["DEC-0001", "DEC-0002"])
+
     def test_a_revision_the_repository_does_not_have_is_refused(self):
         refused = self.refused("--at-revision", "0" * 40, "check")
         self.assertIn("is not a commit in the repository", refused["error"])

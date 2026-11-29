@@ -47,11 +47,17 @@ def _login(comment):
     return login if isinstance(login, str) and _LOGIN.match(login) else "unknown"
 
 
+# A path the session may put into a single-quoted shell argument (`git show '<sha>:<path>'`)
+# cannot hold a quote, and one that would expand or escape under any quoting is not passed on.
+_SHELL_ACTIVE = frozenset("'\"`$\\")
+
+
 def _path(comment):
     """The file a comment is on, when it can be read from the repository: relative, no `..`,
-    no hidden characters, nothing git reads as an option. `_present` decides how it is shown."""
+    no hidden characters, nothing git reads as an option, nothing a shell would expand.
+    `_present` decides how it is shown."""
     path = comment.get("path")
-    if not isinstance(path, str) or len(path) > MAX_PATH:
+    if not isinstance(path, str) or len(path) > MAX_PATH or _SHELL_ACTIVE & set(path):
         return None
     try:
         return gitread.checked_path(path)
@@ -69,25 +75,29 @@ def _shown_path(path):
 
 def _from_threads(threads):
     """Review comments from the platform-neutral form: each thread names its file and line
-    once and lists its comments, root first. Replies are tied to the root here."""
-    comments = []
+    once and lists its comments, root first. Replies are tied to the root here, and the order
+    the comments are listed in is the order they are shown in."""
+    comments, seen = [], set()
     for thread in threads if isinstance(threads, list) else [None]:
         listed = thread.get("comments") if isinstance(thread, dict) else None
         if (
             not isinstance(thread, dict)
             or not isinstance(listed, list)
             or not listed
-            or not isinstance(listed[0], dict)
+            or not all(isinstance(comment, dict) for comment in listed)
         ):
             raise Refusal("every thread needs a non-empty list of comments, root first")
-        where = {key: thread.get(key) for key in ("path", "line")}
-        comments.append({**listed[0], **where, "in_reply_to_id": None})
-        comments += [
-            {**reply, **where, "in_reply_to_id": listed[0].get("id")}
-            if isinstance(reply, dict)
-            else reply
-            for reply in listed[1:]
-        ]
+        where = {key: thread[key] for key in ("path", "line") if key in thread}
+        for comment in listed:
+            name = comment.get("id")
+            if isinstance(name, int) and name in seen:
+                raise Refusal(
+                    f"comment id {name} is used more than once; ids must be unique in the PR"
+                )
+            seen.add(name)
+            reply_to = None if comment is listed[0] else listed[0].get("id")
+            position = len(comments) + 1
+            comments.append({**comment, **where, "in_reply_to_id": reply_to, "position": position})
     return comments
 
 
@@ -125,8 +135,12 @@ def parse_threads(raw, only=None):
             "created_at": str(comment.get("created_at", "")),
             "in_reply_to": reply_to if isinstance(reply_to, int) else None,
         }
+    # GitHub's list is ordered by time; the neutral form by the position it was written at.
+    position = {c["id"]: c.get("position", 0) for c in comments}
     threads = {}
-    for comment in sorted(parsed.values(), key=lambda c: (c["created_at"], c["id"])):
+    for comment in sorted(
+        parsed.values(), key=lambda c: (position[c["id"]], c["created_at"], c["id"])
+    ):
         root = comment
         seen = set()
         while root["in_reply_to"] in parsed and root["id"] not in seen:
