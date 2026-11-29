@@ -9,6 +9,7 @@ from pathlib import Path
 from .. import guard, llm, paths, privacy, records
 from ..errors import EXIT_OK, EXIT_QUALITY, BoundaryError, InputError
 from ..github.fixture import FixtureTransport
+from ..github.prfile import SOURCE_KIND, PrFileTransport
 from ..github.rest import GhTransport, Limiter
 from ..knowledge import block as knowledge_block
 from ..knowledge import config as knowledge_config
@@ -45,7 +46,12 @@ def _checked_period(args):
 
 def _collect(args, env, out):
     _checked_period(args)
-    if args.fixture is not None:
+    if args.pr_file is not None:
+        if args.host is not None:
+            raise InputError("--host is GitHub's; --pr-file names no server.")
+        transport = PrFileTransport(Path(args.pr_file), args.repo)
+        source = {"kind": SOURCE_KIND}
+    elif args.fixture is not None:
         transport = FixtureTransport(Path(args.fixture))
         source = {"kind": "fixture"}
     else:
@@ -360,6 +366,11 @@ def register(groups):
     source = collect.add_mutually_exclusive_group(required=True)
     source.add_argument("--auth-env", help="name of the variable holding a read-only token")
     source.add_argument("--fixture", help="directory of synthetic responses; no network")
+    source.add_argument(
+        "--pr-file",
+        help="pull requests exported from any review platform, as one JSON file "
+        "(schemas/pr-input.schema.json); no network",
+    )
     collect.add_argument("--host", help="GitHub host, passed to gh as --hostname")
     collect.add_argument(
         "--max-wait",

@@ -1,0 +1,180 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sre-harness:pr-input",
+  "title": "pr-input",
+  "description": "Pull requests of any review platform, in the smallest form the harness reads (`--pr-file`). Whoever exports from the platform writes this file; the harness reads it in place of GitHub's API and sends nothing. Every id is the platform's own, kept as a string or a number; times are UTC.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "repo", "pull_requests"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "repo": {
+      "description": "OWNER/NAME: the label the run is filed under. It must be the --repo of the command. It need not exist on GitHub.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,38}/(?!\\.{1,2}$)[A-Za-z0-9._-]{1,100}(?![\\s\\S])"
+    },
+    "default_branch": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "members": {
+      "description": "Logins the writer of this file vouches for as members of the project. A comment by one of them, without an `association` of its own, counts as a member's. Nobody is a member by default.",
+      "type": "array",
+      "maxItems": 2000,
+      "items": { "$ref": "#/$defs/login" }
+    },
+    "pull_requests": {
+      "type": "array",
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/pull_request" }
+    }
+  },
+  "$defs": {
+    "time": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z(?![\\s\\S])"
+    },
+    "sha": { "type": "string", "pattern": "^[0-9a-f]{40}(?![\\s\\S])" },
+    "login": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._@-]{0,99}(?![\\s\\S])" },
+    "id": {
+      "description": "The platform's id. Unique among the items of its kind in one pull request.",
+      "anyOf": [
+        { "type": "integer", "minimum": 0 },
+        { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]{0,63}(?![\\s\\S])" }
+      ]
+    },
+    "author": {
+      "description": "A login, an object for a bot, or null for a deleted account.",
+      "anyOf": [
+        { "$ref": "#/$defs/login" },
+        { "type": "null" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["login"],
+          "properties": {
+            "login": { "$ref": "#/$defs/login" },
+            "type": { "enum": ["user", "bot"] }
+          }
+        }
+      ]
+    },
+    "association": {
+      "enum": ["owner", "member", "collaborator", "contributor", "first_time_contributor", "none"]
+    },
+    "comment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "body"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "author": { "$ref": "#/$defs/author" },
+        "association": { "$ref": "#/$defs/association" },
+        "body": { "type": "string" },
+        "created_at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "thread": {
+      "description": "One review thread on a line of a file: the root comment first, then its replies in the order they were written.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "path", "comments"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "path": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "line": { "type": ["integer", "null"], "minimum": 1 },
+        "original_line": { "type": ["integer", "null"], "minimum": 1 },
+        "diff_hunk": {
+          "description": "The hunk the reviewer saw, starting with its `@@` header. `review evaluate` counts a pull request only when it has a hunk here or a `patch` in `files`.",
+          "type": "string"
+        },
+        "resolved": { "type": "boolean" },
+        "resolved_by": { "anyOf": [{ "$ref": "#/$defs/login" }, { "type": "null" }] },
+        "outdated": { "type": "boolean" },
+        "original_commit": { "$ref": "#/$defs/sha" },
+        "comments": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 2000,
+          "items": { "$ref": "#/$defs/comment" }
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "state"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "author": { "$ref": "#/$defs/author" },
+        "association": { "$ref": "#/$defs/association" },
+        "state": { "enum": ["approved", "changes_requested", "commented", "dismissed"] },
+        "body": { "type": "string" },
+        "submitted_at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["sha"],
+      "properties": {
+        "sha": { "$ref": "#/$defs/sha" },
+        "message": { "type": "string" },
+        "committed_at": { "$ref": "#/$defs/time" }
+      }
+    },
+    "file": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path"],
+      "properties": {
+        "path": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "status": { "enum": ["added", "modified", "removed", "renamed"] },
+        "patch": {
+          "description": "The file's unified diff in the pull request, hunks only (from the first `@@`).",
+          "type": "string"
+        }
+      }
+    },
+    "pull_request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["number", "state", "created_at", "base", "head"],
+      "properties": {
+        "number": { "type": "integer", "minimum": 1, "maximum": 999999999 },
+        "title": { "type": "string" },
+        "body": { "type": ["string", "null"] },
+        "state": { "enum": ["open", "closed", "merged"] },
+        "author": { "$ref": "#/$defs/author" },
+        "created_at": { "$ref": "#/$defs/time" },
+        "updated_at": {
+          "description": "Default: the latest time found in the pull request.",
+          "$ref": "#/$defs/time"
+        },
+        "merged_at": { "anyOf": [{ "$ref": "#/$defs/time" }, { "type": "null" }] },
+        "base": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sha"],
+          "properties": {
+            "ref": { "type": "string", "minLength": 1, "maxLength": 200 },
+            "sha": { "$ref": "#/$defs/sha" }
+          }
+        },
+        "head": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sha"],
+          "properties": { "sha": { "$ref": "#/$defs/sha" } }
+        },
+        "commits": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/commit" } },
+        "files": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/file" } },
+        "threads": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/thread" } },
+        "reviews": { "type": "array", "maxItems": 5000, "items": { "$ref": "#/$defs/review" } },
+        "comments": {
+          "description": "Comments on the pull request's conversation, not on a line.",
+          "type": "array",
+          "maxItems": 5000,
+          "items": { "$ref": "#/$defs/comment" }
+        }
+      }
+    }
+  }
+}

@@ -8,6 +8,7 @@ from pathlib import Path
 from .. import guard, llm, paths, privacy, records
 from ..errors import EXIT_OK, EXIT_QUALITY, InputError
 from ..github.fixture import FixtureTransport
+from ..github.prfile import SOURCE_KIND, PrFileTransport
 from ..github.rest import GhTransport, Limiter
 from . import analyze as analyze_stage
 from . import audit as audit_stage
@@ -40,7 +41,9 @@ SENDING = (
 
 def _ingest(args, env, out):
     transport, source = None, {"kind": "files"}
-    if args.fixture is not None:
+    if args.pr_file is not None:
+        transport, source = PrFileTransport(Path(args.pr_file)), {"kind": SOURCE_KIND}
+    elif args.fixture is not None:
         transport, source = FixtureTransport(Path(args.fixture)), {"kind": "fixture"}
     elif args.auth_env is not None:
         # The token is read before anything else; an empty variable stops here, unsent.
@@ -148,22 +151,25 @@ def _report(args, env, out):
 
 
 def _sources(args, env, owner, name):
-    """(transport, git source, token) from --auth-env or --fixture with --git-source. The token
-    is read before anything else; an empty variable stops here, unsent."""
+    """(transport, git source, token) from --auth-env, or from --fixture or --pr-file with
+    --git-source. The token is read before anything else; an empty variable stops here, unsent."""
     if args.auth_env is not None:
         token = guard.read_token(args.auth_env, env)
         if args.git_source is not None:
             raise InputError(
-                "--git-source is for --fixture runs; with --auth-env git fetches "
+                "--git-source is for --fixture and --pr-file runs; with --auth-env git fetches "
                 "from the GitHub host."
             )
         transport = GhTransport(token, host=args.host, env=env)
         return transport, f"https://{args.host or 'github.com'}/{owner}/{name}.git", token
+    given = "--pr-file" if args.pr_file is not None else "--fixture"
     if args.git_source is None:
-        raise InputError("--fixture needs --git-source <absolute path of a local repository>.")
+        raise InputError(f"{given} needs --git-source <absolute path of a local repository>.")
     local = Path(args.git_source)
     if not local.is_absolute() or not local.is_dir():
         raise InputError(f"--git-source must be an absolute directory: {args.git_source}")
+    if args.pr_file is not None:
+        return PrFileTransport(Path(args.pr_file), f"{owner}/{name}"), str(local), None
     return FixtureTransport(Path(args.fixture)), str(local), None
 
 
@@ -235,6 +241,11 @@ def register(groups):
     source = ingest.add_mutually_exclusive_group()
     source.add_argument("--auth-env", help="variable holding a read-only token (GitHub entries)")
     source.add_argument("--fixture", help="directory of synthetic GitHub responses; no network")
+    source.add_argument(
+        "--pr-file",
+        help="pull requests of any review platform as one JSON file "
+        "(schemas/pr-input.schema.json); no network",
+    )
     ingest.add_argument("--host", help="GitHub host, passed to gh as --hostname")
     ingest.set_defaults(handler=_ingest)
 
@@ -250,8 +261,15 @@ def register(groups):
     source = analyze.add_mutually_exclusive_group(required=True)
     source.add_argument("--auth-env", help="variable holding a read-only token")
     source.add_argument("--fixture", help="directory of synthetic GitHub responses; no network")
+    source.add_argument(
+        "--pr-file",
+        help="pull requests of any review platform as one JSON file "
+        "(schemas/pr-input.schema.json); no network",
+    )
     analyze.add_argument(
-        "--git-source", help="with --fixture: absolute path of a local repository to fetch from"
+        "--git-source",
+        help="with --fixture or --pr-file: absolute path of a local repository to fetch from "
+        "(it holds the default branch and refs/pull/<n>/head of each open pull request)",
     )
     analyze.add_argument("--host", help="GitHub host, passed to gh as --hostname")
     analyze.add_argument("--default-branch", help="default branch name (else from the PR list)")
@@ -293,8 +311,15 @@ def register(groups):
     source = check.add_mutually_exclusive_group(required=True)
     source.add_argument("--auth-env", help="variable holding a read-only token")
     source.add_argument("--fixture", help="directory of synthetic GitHub responses; no network")
+    source.add_argument(
+        "--pr-file",
+        help="pull requests of any review platform as one JSON file "
+        "(schemas/pr-input.schema.json); no network",
+    )
     check.add_argument(
-        "--git-source", help="with --fixture: absolute path of a local repository to fetch from"
+        "--git-source",
+        help="with --fixture or --pr-file: absolute path of a local repository to fetch from "
+        "(it holds the default branch and refs/pull/<n>/head of each open pull request)",
     )
     check.add_argument("--host", help="GitHub host, passed to gh as --hostname")
     check.set_defaults(handler=_check_patch)
