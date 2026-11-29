@@ -3,9 +3,10 @@
 # the same argv as scripts/sre-harness, and returns its stdout and exit code. The container has
 # no network, gh, claude or opa, so what runs here is what needs none of them: `knowledge`,
 # `runs list`, and the `review`, `spec` and `iac` stages without `--auth-env` and without
-# `--backend claude` (fixtures, a pr-file, the stub and file backends). State lives in a Docker
-# named volume mounted at /state; the working directory is mounted read-only at /work. No bind
-# mount is writable. Written for bash 3.2 (macOS /bin/bash): no associative arrays, no mapfile.
+# `--backend claude` (fixtures and the stub). `review approve`, `reject` and `retire` stay on
+# the host: the registry is written there, by a person. State lives in a Docker named volume
+# mounted at /state; the working directory is mounted read-only at /work. No bind mount is
+# writable. Written for bash 3.2 (macOS /bin/bash): no associative arrays, no mapfile.
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,8 +35,9 @@ usage() {
 usage: sre-harness-container knowledge <stage> [arguments]   as scripts/sre-harness knowledge
        sre-harness-container runs list
        sre-harness-container review|spec|iac <stage> [...]  the stages that send nothing: no
-                                                            --auth-env, no --backend claude
-       sre-harness-container image build                    build sre-harness:<plugin version>
+                                                            --auth-env, no --backend claude,
+                                                            no review approve|reject|retire
+       sre-harness-container image build                   build sre-harness:<plugin version>
        sre-harness-container volume create                  create the state volume
        sre-harness-container volume backup > state.tar      a tar of the state, on stdout
        sre-harness-container volume restore < state.tar     into an empty state volume
@@ -57,28 +59,33 @@ plugin_version() {
   sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$plugin/.claude-plugin/plugin.json" | head -n 1
 }
 
-sha256_of_stdin() {
+runtime_hash() {
+  # One hash over the files that make the image: what container/Dockerfile copies, and
+  # .dockerignore, which decides what the build may see. It covers their paths below the
+  # plugin and their bytes. The plugin version can stay the same while these change; the hash
+  # cannot. Prints nothing and fails when a file is missing or there is no sha256 tool.
+  local tool
   if command -v shasum >/dev/null 2>&1; then
-    shasum -a 256 | cut -d ' ' -f 1
+    tool="shasum -a 256"
+  elif command -v sha256sum >/dev/null 2>&1; then
+    tool="sha256sum"
   else
-    sha256sum | cut -d ' ' -f 1
+    return 1
   fi
+  (
+    cd "$plugin" || exit 1
+    # One process for all the files, not one per file. $tool is two words on purpose.
+    # shellcheck disable=SC2086
+    find .dockerignore container/Dockerfile container/constraints.txt \
+      runtime/requirements.txt runtime/sre_harness_main.py runtime/container_state.py \
+      runtime/schemas runtime/sre_harness agents \
+      -type f ! -name '*.pyc' ! -name '.DS_Store' ! -path '*/__pycache__/*' -print \
+      | LC_ALL=C sort | tr '\n' '\0' | xargs -0 $tool | $tool | cut -d ' ' -f 1
+  )
 }
 
-runtime_hash() {
-  # One hash over the files container/Dockerfile copies (their paths below the plugin and
-  # their bytes). The plugin version can stay the same while these change; the hash cannot.
-  (
-    cd "$plugin"
-    find container/Dockerfile container/constraints.txt runtime/requirements.txt \
-      runtime/sre_harness_main.py runtime/container_state.py runtime/schemas \
-      runtime/sre_harness agents -type f ! -name '*.pyc' ! -path '*/__pycache__/*' -print \
-      | LC_ALL=C sort \
-      | while IFS= read -r file; do
-        printf '%s %s\n' "$(sha256_of_stdin <"$file")" "$file"
-      done \
-      | sha256_of_stdin
-  )
+is_sha256() {
+  [[ "$1" =~ ^[0-9a-f]{64}$ ]]
 }
 
 image="${SRE_HARNESS_IMAGE:-sre-harness:$(plugin_version)}"
@@ -105,15 +112,18 @@ require_docker() {
 
 check_image_runtime() {
   # Says so when the image was not built from the runtime files this plugin has now. It is a
-  # note, not a refusal: the image is still the one the caller named.
+  # note, never a refusal: the image is still the one the caller named, and a hash that cannot
+  # be computed here (a partial copy of the plugin, no sha256 tool) stops nothing.
   local built current
   built="$(docker image inspect --format "{{ index .Config.Labels \"$RUNTIME_LABEL\" }}" "$image" 2>/dev/null || true)"
-  if [ -z "$built" ] || [ "$built" = "<no value>" ]; then
+  if ! is_sha256 "$built"; then
     echo "sre-harness-container: note: the image $image carries no hash of its runtime files (it was built by an older launcher); run 'sre-harness-container image build' to build it from this plugin." >&2
     return 0
   fi
-  current="$(runtime_hash)"
-  if [ "$built" != "$current" ]; then
+  current="$(runtime_hash 2>/dev/null)" || current=""
+  if ! is_sha256 "$current"; then
+    echo "sre-harness-container: note: could not compute the hash of this plugin's runtime files (a file the image takes is missing, or there is no shasum or sha256sum), so the image $image was not compared with them." >&2
+  elif [ "$built" != "$current" ]; then
     echo "sre-harness-container: note: the image $image was built from other runtime files than this plugin has now (the plugin changed and its version did not, or the image is older); run 'sre-harness-container image build'." >&2
   fi
 }
@@ -194,23 +204,31 @@ add_read_only_mounts() {
 refuse_sending() {
   # `--auth-env` reads GitHub and `--backend claude` calls a model. The image has neither gh
   # nor claude and the container has no network, so say it here instead of failing inside.
-  # argparse takes a unique prefix of an option, so a prefix is read the same way.
+  # argparse takes a unique prefix of an option, so such a prefix is read the same way:
+  # `--auth-e` (not `--auth` or `--auth-`, which `--auth-mode` shares) and `--b`. Nothing
+  # after `--` is an option.
   local previous="" argument name value
+  local model="--backend claude calls a model, and the container has no network and no claude. Use the host launcher scripts/sre-harness, or --backend stub."
   for argument in "$@"; do
+    if [ "$argument" = "--" ]; then
+      return 0
+    fi
     name="${argument%%=*}"
     value=""
     case "$argument" in *=*) value="${argument#*=}" ;; esac
-    if [ "${#name}" -ge 3 ]; then
+    if [ "${#name}" -ge 8 ]; then
       case "--auth-env" in
-        "$name"*) die "--auth-env reads GitHub, and the container has no network and no gh. Use the host launcher scripts/sre-harness, or give the stage --fixture or --pr-file." ;;
+        "$name"*) die "--auth-env reads GitHub, and the container has no network and no gh. Use the host launcher scripts/sre-harness, or give the stage a fixture (--fixture)." ;;
       esac
+    fi
+    if [ "${#name}" -ge 3 ] && [ "$value" = "claude" ]; then
       case "--backend" in
-        "$name"*) [ "$value" = "claude" ] && die "--backend claude calls a model, and the container has no network and no claude. Use the host launcher scripts/sre-harness, or --backend stub or file." ;;
+        "$name"*) die "$model" ;;
       esac
     fi
     if [ "$argument" = "claude" ] && [ "${#previous}" -ge 3 ]; then
       case "--backend" in
-        "$previous"*) die "--backend claude calls a model, and the container has no network and no claude. Use the host launcher scripts/sre-harness, or --backend stub or file." ;;
+        "$previous"*) die "$model" ;;
       esac
     fi
     previous="$argument"
@@ -219,8 +237,10 @@ refuse_sending() {
 
 note_unseen_paths() {
   # An absolute host path the container does not mount ends as "No such file or directory"
-  # inside it. Point at the argument and at the two ways to make the file visible.
-  local work="$1" argument path seen mounted
+  # inside it. Point at the argument and at the ways to make the file visible. The working
+  # directory is mounted at /work, not at its own path, so an absolute path into it is not
+  # seen either (unless the directory is also in SRE_HARNESS_RO_MOUNTS).
+  local work="$1" argument path seen mounted relative
   shift
   for argument in "$@"; do
     path="$argument"
@@ -228,13 +248,21 @@ note_unseen_paths() {
     case "$path" in /*) ;; *) continue ;; esac
     [ -e "$path" ] || continue
     seen=no
-    case "$path" in "$work" | "$work"/*) seen=yes ;; esac
     for mounted in ${read_only_paths[@]+"${read_only_paths[@]}"}; do
       case "$path" in "$mounted" | "$mounted"/*) seen=yes ;; esac
     done
-    if [ "$seen" = no ]; then
-      echo "sre-harness-container: note: the container does not see '$path'. Pass a path relative to the working directory (mounted at /work), or add its directory to SRE_HARNESS_RO_MOUNTS." >&2
+    if [ "$seen" = yes ]; then
+      continue
     fi
+    case "$path" in
+      "$work"/*)
+        relative="${path#"$work"/}"
+        echo "sre-harness-container: note: the container does not see '$path' at that path: the working directory is mounted at /work. Pass '$relative' (or '/work/$relative' where an absolute path is required), or add the directory to SRE_HARNESS_RO_MOUNTS." >&2
+        ;;
+      *)
+        echo "sre-harness-container: note: the container does not see '$path'. Pass a path relative to the working directory (mounted at /work), or add its directory to SRE_HARNESS_RO_MOUNTS." >&2
+        ;;
+    esac
   done
 }
 
@@ -245,6 +273,13 @@ run_harness() {
       [ "${2:-}" = "list" ] || die "only 'runs list' runs in the container."
       ;;
     review | spec | iac)
+      if [ "$1" = "review" ]; then
+        case "${2:-}" in
+          approve | reject | retire)
+            die "'review $2' is not run in the container: a person decides it on the host, where the registry is written (a registry written into the volume would be replaced by the next 'volume import'). Use the host launcher scripts/sre-harness."
+            ;;
+        esac
+      fi
       refuse_sending "$@"
       ;;
     *)
@@ -261,13 +296,10 @@ run_harness() {
   add_read_only_mounts
   note_unseen_paths "$work" "$@"
   local options=("${hardening[@]}" -v "$volume:/state" -v "$work:/work:ro" -w /work)
-  # A person answers or approves at a terminal: a tty only when both stdin and stdout are one,
-  # so the check in the container still sees a pipe as a pipe.
-  local at_terminal=no
-  case "${1:-} ${2:-} ${3:-}" in
-    "knowledge decision answer" | "review approve "* | "review retire "*) at_terminal=yes ;;
-  esac
-  if [ "$at_terminal" = yes ] && [ -t 0 ] && [ -t 1 ]; then
+  # A person answers at a terminal: a tty only when both stdin and stdout are one, so the
+  # check in the container still sees a pipe as a pipe.
+  if [ "${1:-}" = "knowledge" ] && [ "${2:-}" = "decision" ] && [ "${3:-}" = "answer" ] \
+    && [ -t 0 ] && [ -t 1 ]; then
     options+=(-i -t)
   fi
   # So that the automated-run check of `decision answer` is not bypassed in the container.
@@ -335,11 +367,15 @@ volume_command() {
 image_command() {
   [ "${1:-}" = "build" ] || die "unknown image command '${1:-}' (build)."
   require_docker
-  local version
+  local version stamp
   version="$(plugin_version)"
+  stamp="$(runtime_hash 2>/dev/null)" || stamp=""
+  if ! is_sha256 "$stamp"; then
+    die "cannot compute the hash of the runtime files the image takes (a file is missing, or there is no shasum or sha256sum)."
+  fi
   # The build's progress goes to stderr: stdout stays empty.
   docker build --tag "$image" --build-arg "SRE_HARNESS_VERSION=$version" \
-    --build-arg "SRE_HARNESS_RUNTIME_SHA256=$(runtime_hash)" \
+    --build-arg "SRE_HARNESS_RUNTIME_SHA256=$stamp" \
     --file "$plugin/container/Dockerfile" "$plugin" >&2 || die "docker build failed."
 }
 

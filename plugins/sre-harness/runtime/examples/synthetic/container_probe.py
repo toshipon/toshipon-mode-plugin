@@ -594,6 +594,13 @@ def agent_files_in_image(image):
     return done.returncode == 0
 
 
+def sending_refused(state):
+    """A stage that would call a model stops in the launcher, with its own message, before a
+    container starts (exit 2 alone would also be what the harness gives inside one)."""
+    done = state.wrapper(["review", "analyze", "--run", "run-x", "--backend", "claude"])
+    return done.returncode == 2 and "the container has no network and no claude" in done.stderr
+
+
 def smoke_checks(state):
     """status (fts5), update, search, fetch through the wrapper; the stages that send nothing
     run, and one that would send is refused before any container starts."""
@@ -609,10 +616,7 @@ def smoke_checks(state):
         "backup_restore": backup_restore(state),
         "offline_stages": offline_stages(state),
         "agent_files_in_image": agent_files_in_image(state.image),
-        "sending_refused": state.wrapper(
-            ["review", "analyze", "--run", "run-x", "--backend", "claude"]
-        ).returncode
-        == 2,
+        "sending_refused": sending_refused(state),
     }
 
 
