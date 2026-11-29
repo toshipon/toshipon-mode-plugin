@@ -53,7 +53,7 @@ alias insight="~/.venvs/ai-harness/bin/python $SKILLS/insight-discovery/scripts/
 insight demo /tmp/insight-demo
 export AI_HARNESS_HOME=/tmp/insight-demo/state
 
-insight run --daily --dry-run     # 読む件数、次の行動、モデル呼び出しの見積もり。何も書かない
+insight run --daily --dry-run     # 読む件数、次の行動、モデル呼び出しの見積もり、adapter が設定済みか。何も書かない
 insight run --daily               # 取り込みから候補の登録まで
 insight report                    # 観測事実と抽象化した問題だけが出る
 insight prior --text "検査の位置が後ろすぎるのではないか"
@@ -197,7 +197,7 @@ insight status                    # 件数、次の行動、今週の選択、�
 | `agents.analyst` / `agents.auditor` | なし | 自動実行で使う adapter。形は土台の `agents` と同じ（`claude` か `argv`） |
 | `search.allowed_domains` | 空 | 出典として記録できる host。空のままでは出典を記録できない |
 
-adapter を設定しなくても、対話で `step prompt` / `step record` を使えば全段を進められます。`claude` adapter は土台の `agents.claude_argv` が組み立てるコマンドで起動され、ツール無し・MCP 無し・セッション保存無しで動きます。
+adapter を設定しなくても、対話で `step prompt` / `step record` を使えば全段を進められます。`run --daily --dry-run` は、`agents`（analyst と auditor が `configured` か `not_configured` か）、`blocked`（この実行で要るのに設定されていない adapter）、`ready` を返します。`blocked` があるとき、`run --daily` は取り込みもサイクルの開始もせずに exit 2 で止まります。`claude` adapter は土台の `agents.claude_argv` が組み立てるコマンドで起動され、ツール無し・MCP 無し・セッション保存無しで動きます。
 
 ## 状態の場所と削除
 

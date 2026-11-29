@@ -458,18 +458,38 @@ def plan(home, config, settings, now):
     else:
         calls = 0
     limit = settings["limits"]["max_llm_calls_per_run"]
+    stages = st.STAGES[len(st.STAGES) - calls :][: min(calls, limit)]
+    needed = sorted({STAGE_ROLES[stage][2] for stage in stages})
+    blocked = [
+        f"insight agents.{adapter} is not configured: a run would stop at the first stage "
+        "that needs it. Set it in insight/config.json, or run the stages by hand with "
+        "`step prompt` and `step record`."
+        for adapter in needed
+        if adapter not in settings["agents"]
+    ]
     return {
         "dry_run": True,
         "ingest": ingested,
         "next": step,
         "estimated_llm_calls": min(calls, limit),
         "llm_call_limit": limit,
+        "agents": {
+            adapter: "configured" if adapter in settings["agents"] else "not_configured"
+            for adapter in sorted({role[2] for role in STAGE_ROLES.values()})
+        },
+        "blocked": blocked,
+        "ready": not blocked,
     }
 
 
 def run_daily(home, config, settings, now, invoke=None, budget=None, timer=time.monotonic):
     """Ingest what is new, then advance the loop until it is done or a limit stops it."""
     if not invoke:
+        # Checked before anything is ingested or a cycle is opened: a run that would stop at
+        # its first stage for a missing adapter changes nothing.
+        blocked = plan(home, config, settings, now)["blocked"]
+        if blocked:
+            raise HarnessError(blocked[0])
         # A run started by hand spends from the same daily cap as the scheduled ones.
         budget = budget or agents.Budget(home, now, config["budget"]["max_cost_per_day"])
         invoke = agent_invoker(home, config, settings, budget)
