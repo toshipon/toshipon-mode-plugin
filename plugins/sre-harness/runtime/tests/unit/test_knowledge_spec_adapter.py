@@ -446,3 +446,67 @@ def test_relations_are_stored_as_edges_and_leave_with_their_record(env):
     assert update_spec(env)[0] == 0
     with store.reader(state_root(env)) as reader:
         assert reader.edges(everyone, store.CONFLICTS_WITH) == []
+
+
+# What a search result shows without a fetch --------------------------------------------------
+
+
+def test_a_decision_summary_carries_the_start_of_its_content_after_the_title(env):
+    content = "注文キューのメッセージ保持期間は 14 日とする。監査の再生に 10 日かかるため。"
+    drafts = [
+        spec_decision(1, title="保持期間", content=content),
+        spec_decision(2, title="再試行の回数は 5 回", content="再試行の回数は 5 回"),
+        spec_decision(3, title="長い決定", content="あ" * 400),
+        spec_decision(4, title="題名だけ", content=""),
+    ]
+    write_spec_run(env, drafts, [spec_requirement(1, title="再生", statement="14 日間再生できる")])
+    _, found = changes(env)
+    items = by_key(found.items)
+    assert items["project-alpha:ADR-0001"]["summary"] == f"保持期間: {content}"
+    assert items["project-alpha:ADR-0002"]["summary"] == "再試行の回数は 5 回"  # said once
+    long = items["project-alpha:ADR-0003"]["summary"]
+    assert long.startswith("長い決定: あ") and len(long) == 240 and long.endswith("…")
+    assert items["project-alpha:ADR-0004"]["summary"] == "題名だけ"
+    assert items["project-alpha:REQ-0001"]["summary"] == "再生: 14 日間再生できる"
+
+
+def test_paths_come_from_explicit_file_links_only_when_asked(env):
+    links = [
+        spec_link(1, ("design", "docs/設計/保持期間.md"), ("decision", "DEC-0002"), "depends_on"),
+        spec_link(2, ("test", "tests/test_retention.py"), ("requirement", "REQ-0001"), "verifies"),
+        spec_link(
+            3, ("design", "docs/guess.md"), ("decision", "DEC-0002"), "depends_on", "inferred"
+        ),
+        spec_link(4, ("iac", "aws_sqs_queue.main"), ("decision", "DEC-0002"), "implements"),
+        spec_link(5, ("design", "docs/a*b.md"), ("decision", "DEC-0002"), "depends_on"),
+    ]
+    standard(env, links=links)
+    _, plain = changes(env)
+    assert by_key(plain.items)["project-alpha:ADR-0002"]["facets"].get("path_globs", []) == []
+    options = {"root": state_root(env), "run": SPEC_RUN_ID, "project": "project-alpha"}
+    asked = build("spec-run", {**options, "path_facets": True}).changes(None)
+    items = by_key(asked.items)
+    assert items["project-alpha:ADR-0002"]["facets"]["path_globs"] == ["docs/設計/保持期間.md"]
+    assert items["project-alpha:REQ-0001"]["facets"]["path_globs"] == ["tests/test_retention.py"]
+    assert items["project-alpha:ADR-0001"]["facets"].get("path_globs", []) == []
+
+
+def test_the_update_counts_statuses_and_says_when_few_are_approved(env, capsys):
+    drafts = [spec_decision(n, status="unresolved") for n in (1, 2, 3)]
+    drafts.append(spec_decision(4, status="approved"))
+    write_spec_run(env, drafts)
+    capsys.readouterr()
+    code, result = update_spec(env)
+    assert code == 0
+    assert result["indexed_by_status"] == {"approved": 1, "unresolved": 3}
+    stderr = capsys.readouterr().err
+    assert "1 of 4 indexed records are approved" in stderr
+    assert "--include-proposed" in stderr and "status: approved" in stderr
+
+
+def test_no_note_when_most_records_are_approved(env, capsys):
+    write_spec_run(env, [spec_decision(n) for n in (1, 2, 3)])
+    capsys.readouterr()
+    code, result = update_spec(env)
+    assert code == 0 and result["indexed_by_status"] == {"approved": 3}
+    assert "approved" not in capsys.readouterr().err

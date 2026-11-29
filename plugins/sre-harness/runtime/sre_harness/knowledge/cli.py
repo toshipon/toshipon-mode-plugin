@@ -80,11 +80,36 @@ def _followed(row, current):
 
 def _update(args, env, out):
     root = paths.state_root(env)
-    options = {"input": args.input, "root": root, "run": args.run, "project": args.project}
+    options = {
+        "input": args.input,
+        "root": root,
+        "run": args.run,
+        "project": args.project,
+        "path_facets": args.path_facets_from_trace,
+    }
+    if args.path_facets_from_trace and args.source != "spec-run":
+        raise InputError("--path-facets-from-trace is for --source spec-run.")
     adapter = adapters.build(args.source, options)
     result = ingest.update(root, adapter, dry_run=args.dry_run)
     print(json.dumps(result, indent=2, ensure_ascii=False), file=out)
+    if args.source == "spec-run":
+        _few_approved_note(result["indexed_by_status"])
     return EXIT_OK
+
+
+def _few_approved_note(by_status):
+    """A search returns approved records only. When most of what a spec run gave is not
+    approved, say so and say where the status is read from."""
+    total, approved = sum(by_status.values()), by_status.get("approved", 0)
+    if total and approved * 2 < total:
+        print(
+            f"note: {approved} of {total} indexed records are approved. `knowledge search` "
+            "returns approved records only: pass --include-proposed to see the rest, or write "
+            "each decision's status where `spec extract` reads it (front-matter `status: "
+            "approved`, or a `Status: approved` / `状態: 承認済み` line), then run extract and "
+            "this update again. A requirement is always indexed as proposed.",
+            file=sys.stderr,
+        )
 
 
 def _task(args, task_id):
@@ -508,6 +533,12 @@ def register(groups):
     update.add_argument("--run", help="the spec run whose registries are read (spec-run only)")
     update.add_argument(
         "--project", help="the project of knowledge/config.json they belong to (spec-run only)"
+    )
+    update.add_argument(
+        "--path-facets-from-trace",
+        action="store_true",
+        help="spec-run only: give each record the files explicit trace links tie it to, as "
+        "path_globs. Such a record is then returned only to work that touches one of them",
     )
     update.add_argument(
         "--dry-run", action="store_true", help="report what would change and write nothing"

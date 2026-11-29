@@ -33,6 +33,13 @@ What an item holds:
     evidence     the registry's evidence sections as `run:<run id>/documents.jsonl#DOC#S`,
                  hashed over the section text, so `knowledge fetch` reads them back
     scope        the project, at project level, with its `default_access`
+    summary      the title, then the start of the content (a requirement's statement) when it
+                 says more than the title, so a search result reads without a fetch
+    path_globs   empty, unless the update is given `--path-facets-from-trace`: then the
+                 files explicit trace links tie to the entry (`design` and `test` nodes). A
+                 record with paths is returned only to work that touches one of them, so a
+                 decision linked from its own document alone would hide from everything else;
+                 that is why it is asked for, not the default
 
 A registry that breaks the invariants of `spec.registry.check` (a supersession cycle among
 them) is not taken in: exit 2 and nothing is written. The source is `spec-run:<project id>`,
@@ -42,7 +49,7 @@ an older run held leaves the index. The cursor is the run id and the sha256 of i
 
 import re
 
-from ... import paths, records
+from ... import globs, paths, records
 from ...errors import InputError
 from ...spec import registry as spec_registry
 from .. import config, model
@@ -53,6 +60,8 @@ VIA = "spec-document"
 SUMMARY_LENGTH = 240  # knowledge-record $defs/summary
 APPROVER_LENGTH = 100  # knowledge-record $defs/approval approver
 FILES = ("decisions.json", "requirements.json", "trace.json")
+FILE_NODES = ("design", "test")  # trace nodes whose id is a path of the default branch
+MAX_PATH_GLOBS = 50  # knowledge-record $defs/facets path_globs
 _SECTION = re.compile(r"DOC-[0-9]{4,}#S[0-9]{1,6}")  # what a run: locator of fetch names
 
 
@@ -89,18 +98,27 @@ def _sections(run_dir):
     return found
 
 
-def _summary(*texts):
-    for text in texts:
-        line = " ".join((text or "").split())
-        if line:
-            return line[:SUMMARY_LENGTH]
-    return None
+def _line(text):
+    return " ".join((text or "").split())
+
+
+def _summary(title, body, fallback):
+    """One line a search result can be read by: the title, then the start of the body when
+    the body says more than the title does. Cut at SUMMARY_LENGTH with an ellipsis."""
+    title, body = _line(title), _line(body)
+    if title and body and not body.startswith(title):
+        text = f"{title}: {body}"
+    else:
+        text = title or body or _line(fallback)
+    if not text:
+        return None
+    return text if len(text) <= SUMMARY_LENGTH else text[: SUMMARY_LENGTH - 1] + "…"
 
 
 class _Run:
     """One run's registries, read and checked, and how each entry maps onto the index."""
 
-    def __init__(self, root, run_id, project_id):
+    def __init__(self, root, run_id, project_id, path_facets=False):
         settings = config.load(root)
         if settings is None:
             raise InputError("the spec-run source needs knowledge/config.json.")
@@ -144,6 +162,7 @@ class _Run:
             for item in self.decisions_file["decisions"]
             if (DECISION, item["id"]) in self.keys
         }
+        self.paths = self.linked_paths() if path_facets else {}
 
     def ref(self, kind, written):
         return {"kind": kind, "key": f"{self.project_id}:{written}"}
@@ -176,6 +195,24 @@ class _Run:
                 }
             )
         return out
+
+    def linked_paths(self):
+        """{origin key: sorted paths} of the files an explicit trace link ties to an indexed
+        entry (`design` and `test` nodes; an `iac` node is a resource address, not a path).
+        A path that reads as a glob is left out, and so is an entry with more paths than a
+        record holds: a partial list would narrow the record to the wrong files."""
+        found = {}
+        for link in self.trace_file["links"]:
+            if link["basis"] != "explicit":
+                continue
+            for entry, other in ((link["from"], link["to"]), (link["to"], link["from"])):
+                ref = self.node(entry)
+                if ref is None or other["type"] not in FILE_NODES:
+                    continue
+                path = other["id"]
+                if not set(path) & set("*?[") and len(path) <= globs.MAX_GLOB_LENGTH:
+                    found.setdefault(ref["key"], set()).add(path)
+        return {key: sorted(paths) for key, paths in found.items() if len(paths) <= MAX_PATH_GLOBS}
 
     def relations(self):
         """({origin key: relations}, skipped rows) from the explicit links of trace.json."""
@@ -251,6 +288,8 @@ def _item(run, ref, kind, entry, summary, status, evidence, relations, written):
     }
     if relations:
         value["relations"] = relations
+    if ref["key"] in run.paths:  # absent otherwise, so a plain update hashes as it did
+        value["facets"]["path_globs"] = run.paths[ref["key"]]
     return value
 
 
@@ -339,10 +378,11 @@ def _within(items):
 class SpecRunAdapter:
     name = NAME
 
-    def __init__(self, root, run_id, project_id):
+    def __init__(self, root, run_id, project_id, path_facets=False):
         self.root = root
         self.run_id = run_id
         self.project_id = project_id
+        self.path_facets = path_facets
 
     @classmethod
     def from_options(cls, options):
@@ -350,7 +390,9 @@ class SpecRunAdapter:
             raise InputError("--source spec-run reads a run under the state root; no --input.")
         if not options.get("run") or not options.get("project"):
             raise InputError("--source spec-run needs --run <run id> and --project <project id>.")
-        return cls(options["root"], options["run"], options["project"])
+        return cls(
+            options["root"], options["run"], options["project"], bool(options.get("path_facets"))
+        )
 
     @property
     def source(self):
@@ -359,7 +401,7 @@ class SpecRunAdapter:
     def changes(self, cursor):
         from . import Changes
 
-        run = _Run(self.root, self.run_id, self.project_id)
+        run = _Run(self.root, self.run_id, self.project_id, self.path_facets)
         relations, unlinked = run.relations()
         decisions, left_decisions = _decisions(run, relations)
         requirements, left_requirements = _requirements(run, relations)
