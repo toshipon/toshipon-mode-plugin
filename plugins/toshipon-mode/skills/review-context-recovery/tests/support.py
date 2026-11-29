@@ -20,7 +20,7 @@ import synthetic_repo  # noqa: E402
 
 from review_recovery import cli  # noqa: E402
 
-__all__ = ["EXAMPLES", "ReviewCase"]
+__all__ = ["EXAMPLES", "ReviewCase", "synthetic_repo"]
 
 
 class ReviewCase(unittest.TestCase):

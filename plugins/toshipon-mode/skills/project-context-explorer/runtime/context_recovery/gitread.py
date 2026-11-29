@@ -35,7 +35,17 @@ def git(root, *args):
     for configured_program in ("GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS", "GIT_PAGER"):
         env.pop(configured_program, None)
     done = subprocess.run(
-        ["git", "-C", str(root), "--no-pager", "-c", "protocol.allow=never", *args],
+        [
+            "git",
+            "-C",
+            str(root),
+            "--no-pager",
+            "-c",
+            "protocol.allow=never",
+            "-c",
+            "core.quotepath=false",  # a non-ASCII path is printed as written, not octal-quoted
+            *args,
+        ],
         capture_output=True,
         env=env,
         check=False,
