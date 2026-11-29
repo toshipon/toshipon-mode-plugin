@@ -30,7 +30,7 @@ Claude Code のセッション内で実行します。
 | `gh` | GitHub を読む段（`review collect --auth-env`、`spec ingest` の GitHub の PR、`spec analyze --auth-env`、`spec check-patch --auth-env`） |
 | Claude CLI（`claude`） | `--backend claude` を選んだ段だけ |
 | `opa`（任意） | `iac validate` の plan のリスク分類だけ。無ければ分類を `unevaluable` と記録し、状態遷移の検査は行います |
-| Docker（CLI と daemon。任意） | コンテナの経路（`scripts/sre-harness-container`）だけ。`knowledge` と `runs list` を、ホストの Python を使わずに動かします |
+| Docker（CLI と daemon。任意） | コンテナの経路（`scripts/sre-harness-container`）だけ。`knowledge`、`runs list`、`review`・`spec`・`iac` のうち何も送らない段（fixture と stub）を、ホストの Python を使わずに動かします |
 
 plugin のディレクトリは変更しません。venv は別の場所に作ってください。
 
@@ -53,7 +53,7 @@ Python は 3.10 以上で、`sqlite3` が FTS5 を持つ build を使ってく�
 | 経路 | コマンド | 動く group | 要るもの | state |
 |---|---|---|---|---|
 | ホストで直接 | `scripts/sre-harness <group> <stage>` | すべて | 上の表の Python など | `$AI_HARNESS_HOME/sre-harness/`（下の「保存場所」） |
-| コンテナ | `scripts/sre-harness-container <group> <stage>` | `knowledge` と `runs list` だけ | Docker | Docker の named volume（既定 `sre-harness-state`） |
+| コンテナ | `scripts/sre-harness-container <group> <stage>` | `knowledge`、`runs list`、`--auth-env` と `--backend claude` を使わない `review`・`spec`・`iac` | Docker | Docker の named volume（既定 `sre-harness-state`） |
 
 knowledge index を使うだけなら、コンテナの経路はホストの Python と SQLite の build（版、FTS5 の有無）に左右されません。GitHub を読む段、Claude を呼ぶ段、`review approve`、`spec`、`iac` はホストで直接動かします。2 つの経路の state は共有されません。詳しくは下の「コンテナの経路」を読んでください。
 
@@ -165,13 +165,13 @@ update は 2 回とも exit 0 で、registry の 5 件が入ります（`RG-9006
 
 試し終えたら `$AI_HARNESS_HOME` と `$D` を削除してください。
 
-## コンテナの経路（knowledge と runs list）
+## コンテナの経路（knowledge、runs list、何も送らない段）
 
 `scripts/sre-harness-container` は、ホストの launcher と同じ argv を受け取り、1 回の呼び出しを使い捨てのコンテナ（`docker run --rm`）で動かします。標準出力はコンテナの中のコマンドの JSON だけで、exit code もそのまま返します（0 / 1 / 2 / 3）。常駐のサービスは作りません。Docker の CLI と daemon が要ります（Docker Desktop、colima などで入手します）。
 
 ```bash
 C="${CLAUDE_PLUGIN_ROOT}/scripts/sre-harness-container"
-"$C" image build          # sre-harness:<plugin の version> を build します（初回と plugin の更新後）
+"$C" image build          # sre-harness:<plugin の version> を build します（初回と、ラッパーが「image が今の plugin と違う」と知らせたとき）
 "$C" volume create        # state の volume を作ります（既定 sre-harness-state）
 cd <読ませたいファイルのある directory>
 "$C" knowledge status     # python_version、sqlite_version、fts5 などはホストの経路と同じ形です
@@ -180,26 +180,30 @@ cd <読ませたいファイルのある directory>
 
 ### 扱う group
 
-コンテナの中では network を使いません（`--network none`）。network、`gh`、`claude`、`opa` を要る段と、ホストの state を前提にする段は、コンテナでは動かさず、「ホストの launcher を使ってください」と stderr に出して exit 2 で止まります（docker は起動しません）。group の中に network を使わない stage があっても、group ごと拒否する側に倒しています。
+コンテナの中では network を使いません（`--network none`）。image には `gh`、`claude`、`opa` が無いので、動くのは、それらを要らない段です。GitHub を読む指定（`--auth-env`）と、モデルを呼ぶ指定（`--backend claude`）は、docker を起動する前に「ホストの launcher を使ってください」と stderr に出して exit 2 で止めます。argparse が受け取る短縮形（`--auth-e`、`--backen claude`）も同じ扱いです。
 
-| group | コンテナ | 理由 |
+| group | コンテナ | 条件 |
 |---|---|---|
 | `knowledge`（すべての stage） | 動く | LLM も network も使いません。`knowledge fetch` の `git:` は image の `git` で volume の中の bare リポジトリを読みます |
 | `runs list` | 動く | volume の中の run の一覧です |
-| `review` | 拒否 | `collect` は `gh`、`analyze`・`classify`・`generate`・`evaluate` は `claude` を使い、`approve` は人の端末とホストの registry に書く段です |
-| `spec` | 拒否 | `ingest` は `gh`、`extract` と `audit` は `claude`、`analyze` と `check-patch` は git の fetch を使います |
-| `iac` | 拒否 | plan のリスク分類に `opa` を使います。image には `opa` を入れていません |
+| `review` | `--auth-env` と `--backend claude` 以外は動く | `collect` は `--fixture`、ほかの段は `--backend stub`。run は volume の中にできます。`approve` と `retire` は、stdin と stdout がともに端末のときだけ `-i -t` を付けます。registry も volume の中に書かれます |
+| `spec` | 同上 | `ingest` は manifest のファイルだけ（GitHub の entry は `--fixture`）、`extract` と `audit` は `--backend stub`、`analyze` と `check-patch` は `--fixture` と `--git-source`（今の directory の中か `SRE_HARNESS_RO_MOUNTS` の中の repository。image の `git` で読みます） |
+| `iac` | 動く | image に `opa` が無いので、plan のリスク分類は `unevaluable` と記録されます。状態遷移と証跡の検査は行います |
+
+`--network none` は変えていません。拒否の文は、network の無いコンテナの中で `gh` や `claude` が見つからずに止まる前に、理由を伝えるためのものです。
 
 ### image
 
 `container/Dockerfile` は、Python の公式の slim image（`python:3.13.1-slim-bookworm`）を tag と digest（`sha256:031ebf3cde9f3719d2db385233bcb18df5162038e9cda20e64e08f49f4b47a2f`。linux/amd64 と linux/arm64 を含む multi-platform の index の digest）で固定しています。Python 3.13.1、SQLite 3.40.1 で、FTS5 があります。build の途中で FTS5 が無いと分かれば、build は失敗します。
 
-- 入れるもの: `jsonschema`（`runtime/requirements.txt` の版。その依存は `container/constraints.txt` の版）、`runtime/` の `sre_harness`、`schemas`、`sre_harness_main.py`、volume の保守に使う `container_state.py`、`git`（Debian bookworm の archive から）。`gh`、`claude`、`opa`、sqlite-vec、埋め込みのモデルは入れません。合成データの script（`examples/`）とテストも入れません（`.dockerignore` が runtime の上のファイルだけを通します）。
+- 入れるもの: `jsonschema`（`runtime/requirements.txt` の版。その依存は `container/constraints.txt` の版）、`runtime/` の `sre_harness`、`schemas`、`sre_harness_main.py`、volume の保守に使う `container_state.py`、`agents/`（`spec audit` と `review evaluate` が指示文として読む Markdown。実行はしません）、`git`（Debian bookworm の archive から）。`gh`、`claude`、`opa`、sqlite-vec、埋め込みのモデルは入れません。合成データの script（`examples/`）とテストも入れません（`.dockerignore` が runtime の上のファイルだけを通します）。
 - `git` の版は固定していません。Debian の archive は security update で古い版を消すので、版を固定すると、その版が消えた時点で build が失敗するためです。再現性は base image の digest の固定で取ります。build し直すと、`git` 2.39 の新しい patch release が入ることがあります。
 - 動かす利用者は uid / gid 10001 で、root ではありません。`AI_HARNESS_HOME=/state`、entrypoint は `python -I /opt/sre-harness/runtime/sre_harness_main.py`（ホストの launcher と同じ isolated mode）です。
 - 手元で build した image は 81.6 MB（content size。展開後の disk usage は 365 MB）でした。
 
 image の名前は既定で `sre-harness:<plugin の version>` で、`SRE_HARNESS_IMAGE` で変えられます（ラッパーの `image build` も、その名前で build します）。ラッパーは `--pull never` で起動するので、その名前の image が手元に無ければ exit 2 です。
+
+plugin の version が同じまま runtime が変わることがあります（main が進んだ、手元で直した）。そのとき古い image を黙って使わないように、`image build` は、image に入れるファイル（`container/Dockerfile`、`container/constraints.txt`、`runtime/requirements.txt`、`runtime/sre_harness_main.py`、`runtime/container_state.py`、`runtime/schemas/`、`runtime/sre_harness/`、`agents/`）の path と中身から計算した sha256 を、label `io.github.toshipon.sre-harness.runtime-sha256` に書きます。ラッパーは起動のたびに、今の plugin の同じ hash と比べ、違えば stderr に「`image build` を実行してください」と出します。label の無い image（古いラッパーで build したもの）にも、その旨を出します。知らせるだけで、起動は止めません（`SRE_HARNESS_IMAGE` で別の image を名指しした利用者の選択を優先するためです）。標準出力は変わりません。
 
 `image build` は registry から base image を取得します（認証は要りません）。Docker の credential helper の設定が壊れていると、公開の image でも取得に失敗することがあります。
 
@@ -224,12 +228,12 @@ state（索引、`knowledge/config.json`、registry の写し、run、タスク�
 
 ### review の registry をコンテナで読むには
 
-`review approve` はホストの経路の段なので、registry（`registry/RG-*/`）はホストの state にあります。コンテナの `knowledge update --source review-registry` と `knowledge migrate` は volume の中の registry を読むので、先に `volume import` でホストの registry を写します。写しはその時点のもので、ホストで承認が増えても volume には反映されません。承認した後に、もう一度 `volume import` してから `knowledge update --source review-registry` を実行してください。registry をコンテナに `:ro` で mount する方式は採りませんでした（volume の中の path に host の directory を重ねると、state に bind mount を混ぜることになるためです）。
+ホストの経路で `review approve` をした registry（`registry/RG-*/`）は、ホストの state にあります。コンテナの `knowledge update --source review-registry` と `knowledge migrate` は volume の中の registry を読むので、先に `volume import` でホストの registry を写します。写しはその時点のもので、ホストで承認が増えても volume には反映されません。承認した後に、もう一度 `volume import` してから `knowledge update --source review-registry` を実行してください。registry をコンテナに `:ro` で mount する方式は採りませんでした（volume の中の path に host の directory を重ねると、state に bind mount を混ぜることになるためです）。
 
 ### 読むファイルの渡し方
 
 - 今の directory を `/work` に読み取り専用（`:ro`）で mount し、そこを作業 directory にします。`--input`、`--task-file`、`--patch`、`--deny-terms-file` は、今の directory の中の相対 path で渡せばそのまま読めます。
-- 絶対 path や `..` で今の directory の外を指すと、コンテナの中には無いので missing file（exit 2）になります。ラッパーは引数を書き換えません。
+- 絶対 path や `..` で今の directory の外を指すと、コンテナの中には無いので missing file（exit 2）になります。ラッパーは引数を書き換えません。ホストに実在する絶対 path の引数が、今の directory にも `SRE_HARNESS_RO_MOUNTS` にも入っていないときは、stderr に「コンテナからは見えない。相対 path で渡すか、`SRE_HARNESS_RO_MOUNTS` に足す」と出します。
 - ほかの directory を読ませるには、`SRE_HARNESS_RO_MOUNTS` に絶対 path を `:` で区切って渡します。それぞれ同じ絶対 path に読み取り専用で mount するので、その中を指す絶対 path の引数が読めます。image が使う path（`/usr` `/bin` `/lib` `/etc` `/state` `/work` `/opt/sre-harness` など）とその下、および `/` `/tmp` `/var` `/opt` そのものは拒否します。`/home/…` や `/tmp/…` の下の directory は渡せます。path は symlink を解決してから判定します（macOS では `/tmp` と `/etc` は `/private` の下に解決されます）。
 - 書き込める bind mount は 1 つも作りません。書き込めるのは state の volume だけです。
 - Docker Desktop と colima では、host の directory は VM と共有した範囲の中だけが見えます（colima の既定は home directory）。共有の外の directory を mount すると、コンテナの中では空の directory に見えます（手元の colima で `/private/tmp` の下の directory がそう見えました）。
@@ -268,7 +272,7 @@ cd "$D/knowledge"
 毎回 `--rm`、`--pull never`、`--network none`、`--read-only`（root filesystem）、`--tmpfs /tmp`（64 MB。SQLite の一時ファイル用）、`--cap-drop ALL`、`--security-opt no-new-privileges`、`--pids-limit 128`、`--memory 512m`（`SRE_HARNESS_MEMORY` で変えられます）を付けます。下の実測は、どれもこれらを付けた状態で行いました。
 
 - 環境変数は `AI_HARNESS_AUTOMATED` と `AI_HARNESS_ACTIVE` だけを、ホストで設定されているときに渡します（`knowledge decision answer` の自動実行の検査をコンテナで素通りさせないためです）。秘密情報を渡す仕組みはありません（この経路は認証を要る段を扱いません）。
-- `knowledge decision answer` は、stdin と stdout がともに端末のときだけ `-i -t` を付けます。stdin だけが端末のときに `-t` を付けると、コンテナの中の stdout が端末になり、中の検査が pipe を端末と取り違えるからです。端末が無ければ `-t` を付けず、コンテナの中の既存の検査が exit 3 にします。
+- `knowledge decision answer`、`review approve`、`review retire` は、stdin と stdout がともに端末のときだけ `-i -t` を付けます。stdin だけが端末のときに `-t` を付けると、コンテナの中の stdout が端末になり、中の検査が pipe を端末と取り違えるからです。端末が無ければ `-t` を付けず、コンテナの中の既存の検査が exit 3 にします。
 - docker が無い、daemon に繋がらない、image が無い、docker がコンテナを起動できない（exit 125〜127）ときは、理由を stderr に出して exit 2 です。
 
 ### ホストの経路との違い
@@ -276,9 +280,9 @@ cd "$D/knowledge"
 | 項目 | ホストで直接 | コンテナ |
 |---|---|---|
 | Python と SQLite | 利用者の Python（3.10 以上、FTS5 のある build） | image の Python 3.13.1、SQLite 3.40.1 |
-| 動く group | すべて | `knowledge` と `runs list` |
+| 動く group | すべて | `knowledge`、`runs list`、`review`・`spec`・`iac` のうち `--auth-env` と `--backend claude` を使わない段 |
 | state | `$AI_HARNESS_HOME/sre-harness/` | volume の中の `/state/sre-harness/`。共有されません |
-| registry | `review approve` が書いたもの | `volume import` で写したもの |
+| registry | `review approve` が書いたもの | `volume import` で写したものか、コンテナの `review approve` が volume に書いたもの |
 | 読めるファイル | ホストのすべて | 今の directory と `SRE_HARNESS_RO_MOUNTS` だけ（読み取り専用） |
 | network | 段による | 使いません |
 | 1 回の起動 | 下の表の「host」の行 | 下の表の「wrapper」の行 |
@@ -1364,7 +1368,9 @@ python -m examples.synthetic.knowledge_vector_probe --model /path/to/multilingua
 - 別の host から同じ volume を使う構成、network の volume driver（NFS など）、rootless Docker、Podman。
 - build の直後や VM の起動の直後の 1 回目の時間。表の cold は、同じ image を使った後の最初の 1 回です。強化の option（`--read-only` など）を外したときの時間との差も測っていません。
 - `knowledge fetch` の `git:` を、`volume import` で写した bare リポジトリから image の `git` で読むこと（image に `git` があることは build で確かめましたが、`git:` の出典を volume の中で読んではいません）。
-- 実際の端末での `sre-harness-container knowledge decision answer`（`-i -t` を付けた経路）。テストは偽の docker で argv を確かめただけです。
+- 実際の端末での `sre-harness-container knowledge decision answer`、`review approve`、`review retire`（`-i -t` を付けた経路）。テストは偽の docker で argv を確かめただけです。
+- コンテナの中での `spec` と `iac` の段。CI の job `container` が実際の image で確かめるのは、`review` の collect（fixture）から evaluate（stub）までと、`agents/` のファイルが image の中で読めること、`--backend claude` がコンテナを起動せずに拒否されることです。`spec analyze --fixture --git-source` を image の `git` で動かすことは確かめていません。
+- image の hash の比較は、`shasum`（無ければ `sha256sum`）と `find`、`sort` がホストにある前提です。確かめたのは macOS と CI の ubuntu です。
 - `volume backup` の間に、`--task` を付けた search や decision の段が動いたときの写しの中身。
 - `image build` の再現性。base image の digest は固定していますが、`git` は Debian の archive の今の版が入るので、build した時期によって image の中身が変わります。image の digest（ID）は build ごとに変わります。
 - shellcheck は手元に無く、ラッパーには実行していません（テストが確かめているのは、`bash -n` と、bash 3.2 に無い構文を使っていないことの静的な検査と、PATH にある bash での実行です。macOS の `/bin/bash` 3.2 で実行して確かめてはいません）。
