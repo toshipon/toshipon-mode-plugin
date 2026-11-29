@@ -75,6 +75,7 @@ insight resolve INS-20260105-01 --status tested --reviewer "<あなたの名前>
 | `ledger` | 土台の hook 記録（ツール失敗、中断）と改善 run の台帳（棄却、人の介入、監査指摘の分類） | 読まない（件数と分類だけ） | `internal` |
 | `claude_insights` | `/insights` が `~/.claude/usage-data/` に残した `facets/` と `session-meta/` の構造化項目 | 読まない | `internal` |
 | `review` | `pr-feedback` command が残す `*_review_findings.md` | 指摘ごとに「問題:」の行。無ければ見出し（`missing` に `problem` が入る） | `internal` |
+| `sre_harness` | sre-harness plugin の run（`<state home>/sre-harness/runs/`）が、どう終わったか。review の各段の exit code（1〜3）と evaluate の `unevaluable`（`timings.jsonl`）、collect・ingest の `partial`、spec analyze の `partial`・`stale`、audit の `blocked`・`failed`・`not_assessed`、iac の `violations`・`not_checked`・リスク分類の `unevaluable` | 読まない（段の名前、exit code、status の決まった値だけ。repository 名、PR、理由の文、run の ID は入らない） | `internal` |
 
 Markdown の手動エクスポートは次の形です。JSON の形は `schemas/stages.schema.json` の `manual_export` にあります。
 
@@ -87,7 +88,17 @@ classification: synthetic
 
 見出しは業務の key（半角英数字と `_.:-`）と、任意の分野です。項目の `[種類]` は friction、retry、failure、manual_intervention、constraint、review_finding、hypothesis_outcome、unexpected_success、user_note のどれかで、`:` の後ろに集計用の label を付けられます。同じ label が複数の業務に現れると、業務をまたぐ信号として数えられます。
 
-「業務」の単位は adapter で違います。`manual` は見出しに書いた key、`ledger` は改善 run とプロジェクト、`claude_insights` は goal の分類、`review` は指摘ファイル（PR）です。`ledger` と `review` では、同じ仕事の中の run 2 回や PR 2 本も「2 つの業務」と数えられます。業務をまたぐ共通構造として扱いたい記録は、`manual` で業務の key を付けて渡すのが確実です。`loop-engineering` や hdd の仮説は、この形に書き出して読ませます。
+「業務」の単位は adapter で違います。`manual` は見出しに書いた key、`ledger` は改善 run とプロジェクト、`claude_insights` は goal の分類、`review` は指摘ファイル（PR）、`sre_harness` は run です。`ledger`、`review`、`sre_harness` では、同じ仕事の中の run 2 回や PR 2 本も「2 つの業務」と数えられます。業務をまたぐ共通構造として扱いたい記録は、`manual` で業務の key を付けて渡すのが確実です。`loop-engineering` や hdd の仮説は、この形に書き出して読ませます。
+
+### ほかの harness の失敗（`sre_harness`）
+
+sre-harness の run がどう終わったかを、失敗の信号として数える入口です。既定の `sources` には入っていません。使うときは、設定の `sources` に `{"adapter": "sre_harness"}` を足すか、`insight ingest --source sre_harness` を実行します。sre-harness の state を別の場所に置いているときは、`path` にその root（`runs/` の親）を渡します。
+
+- label は `sre:<段>:<結果>` です（例: `sre:review_analyze:exit_3`、`sre:spec_audit:blocked`、`sre:review_evaluate:unevaluable`）。同じ label が複数の run に現れると、信号になります。
+- 表にある値だけを読みます。それ以外の値（知らない段の名前、範囲の外の exit code、知らない status）は `format_unrecognized` に数え、写しません。symlink の run と file は読みません。
+- review の段の exit code は、sre-harness が `timings.jsonl` に残したものです。spec・iac・knowledge の段は exit code を残さないので、status のファイルに出る結果だけを数えます。存在しない run を指定した誤りのように、run に書けない失敗も数えられません。
+- 評価の結果のファイルは開きません。測れたかどうか（`unevaluable`）は、`timings.jsonl` の evaluate の行の `outcome` から読みます。
+- sre-harness は import しません。2 つの plugin は別々に入り、この adapter は run の directory の形だけに依存します。
 
 ### `/insights` の扱い
 
@@ -187,7 +198,7 @@ insight status                    # 件数、次の行動、今週の選択、�
 
 | 項目 | 既定 | 意味 |
 |---|---|---|
-| `sources` | `ledger` と `claude_insights` | 日次実行が取り込む入力 |
+| `sources` | `ledger` と `claude_insights` | 日次実行が取り込む入力（`manual`、`review`、`sre_harness` は足したときだけ） |
 | `limits.max_evidence_per_cycle` | 60 | 1 回の分析に入れる証拠の件数。超えた分は次の分析に回る |
 | `limits.max_llm_calls_per_run` | 6 | 1 回の実行でモデルを呼ぶ回数の上限 |
 | `limits.max_seconds_per_run` | 900 | 1 回の実行の時間の上限 |
