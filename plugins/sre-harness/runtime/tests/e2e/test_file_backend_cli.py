@@ -136,3 +136,108 @@ def test_a_refused_shape_in_a_document_is_located_on_stderr(tmp_path, home, caps
         f"private_key at DATA.documents[0].sections[{len(rows[0]['sections']) - 1}].text" in stderr
     )
     assert f"line {line} (ref " in stderr and "BEGIN" not in stderr
+
+
+# Stages with several calls -------------------------------------------------------------------
+
+
+def _answer_by_stage(directory, answers, rules):
+    written = 0
+    for path in sorted((directory / llm.REQUESTS_DIR).glob("*.json")):
+        request = json.loads(path.read_text(encoding="utf-8"))
+        answer = answers / request["answer_file"]
+        if not answer.exists():
+            output = rules[request["stage"]](prompt_parts(request["prompt"])[1])
+            answer.write_text(json.dumps(output, ensure_ascii=False), encoding="utf-8")
+            written += 1
+    return written
+
+
+def _run_to_the_end(argv, home, directory, answers, rules, limit=40):
+    for _ in range(limit):
+        code, summary = run_cli(argv, home)
+        if code != 1 or not _answer_by_stage(directory, answers, rules):
+            return code, summary
+    raise AssertionError("the stage kept asking")
+
+
+def test_every_review_stage_runs_to_its_end_on_file_answers(tmp_path, home, clock):
+    """generate asks once per lesson and evaluate once per rule and batch: each must be able
+    to stop for an answer and start again, and the ledger holds one row per call."""
+    from examples.synthetic.github_responses import SPLIT_T1, evaluation_scenario
+    from sre_harness.review import classify as classify_stage
+    from sre_harness.review import evaluate as evaluate_stage
+    from sre_harness.review import generate as generate_stage
+
+    rules = {
+        "analyze": analyze_stage.stub_analysis,
+        "classify": classify_stage.stub_conflicts,
+        "generate": generate_stage.stub_candidate,
+        "evaluate": evaluate_stage.stub_judge,
+    }
+    run_id = prepared_run(tmp_path, home, evaluation_scenario())
+    directory = run_dir(home, run_id)
+    answers = tmp_path / "answers"
+    answers.mkdir()
+    existing = tmp_path / "rules"
+    existing.mkdir()
+    (existing / "http.md").write_text("- Every outbound HTTP client call must set a timeout.\n")
+    code, split = run_cli(["review", "split", "--run", run_id, "--t1", SPLIT_T1], home)
+    assert code == 0
+    file = ["--run", run_id, "--backend", "file", "--answers", str(answers)]
+    held = ["--split", split["split"]]
+    for stage, extra in (
+        ("analyze", held),
+        ("classify", ["--existing-rules", str(existing)]),
+        ("generate", held),
+        ("evaluate", held),
+    ):
+        code, summary = _run_to_the_end(
+            ["review", stage, *file, *extra], home, directory, answers, rules
+        )
+        assert code == 0, (stage, summary)
+    generated = json.loads((directory / "generate.json").read_text())
+    assert generated["candidates"] >= 2 and generated["failed"] == 0
+    rows = read_jsonl(directory / llm.CALLS_FILE)
+    asked = [(row["stage"], row["prompt_sha256"]) for row in rows]
+    assert len(asked) == len(set(asked)), "an answer read again was recorded again"
+    assert [stage for stage, _ in asked].count("generate") == generated["lessons"]
+
+
+def test_spec_analyze_leaves_no_trace_while_an_answer_is_owed(tmp_path, home):
+    from examples.synthetic.spec_repo import build_parallel
+    from sre_harness.spec import analyze as spec_analyze
+    from tests.spec_helpers import REPO_ARGS, extracted
+
+    scenario = build_parallel(tmp_path / "parallel")
+    run_id = extracted(home, scenario)
+    directory = run_dir(home, run_id)
+    answers = tmp_path / "answers"
+    answers.mkdir()
+    argv = ["spec", "analyze", "--run", run_id, "--prs", "open", *REPO_ARGS]
+    argv += ["--fixture", str(scenario.fixture), "--git-source", str(scenario.source)]
+    argv += ["--backend", "file", "--answers", str(answers)]
+    code, _ = run_cli(argv, home)
+    assert code == 1
+    assert not (directory / "trace.json").exists() and not (directory / "findings.json").exists()
+
+    def rule(data):
+        stub = spec_analyze._stub_links if data["documents"] else spec_analyze._stub_explain
+        return stub(data)
+
+    code, summary = _run_to_the_end(argv, home, directory, answers, {"analyze": rule})
+    assert code == 0, summary
+    assert (directory / "trace.json").is_file() and (directory / "findings.json").is_file()
+
+
+def test_answers_without_a_backend_are_an_input_error(tmp_path, home):
+    argv = ["spec", "analyze", "--run", "run-20260115T000000Z-0000abcd", "--prs", "open"]
+    argv += [
+        "--repo",
+        "example-org/demo",
+        "--fixture",
+        str(tmp_path),
+        "--git-source",
+        str(tmp_path),
+    ]
+    assert run_cli([*argv, "--answers", str(tmp_path)], home)[0] == 2

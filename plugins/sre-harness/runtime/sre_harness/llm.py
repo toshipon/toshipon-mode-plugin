@@ -189,6 +189,22 @@ def check_sendable(what, values, deny_terms):
         )
 
 
+def _check_answers(answers, run_dir):
+    """Answers come from the session that runs the harness and from nobody else: a directory
+    of the state root would hand the harness its own files back (a request read as an answer),
+    and one another account can write to would let it plant an answer."""
+    real = answers.resolve()
+    state = Path(run_dir).resolve().parent.parent  # <state root>/runs/<run id>
+    if real == state or state in real.parents:
+        raise InputError(f"--answers must be outside the state root ({state}): {answers}")
+    status = real.stat()
+    if status.st_uid != os.getuid() or status.st_mode & 0o022:
+        raise BoundaryError(
+            "refused --answers: the directory is writable by others or owned by another "
+            f"account ({answers}). Use a directory only you can write to (chmod go-w)."
+        )
+
+
 def _read_answer(path):
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
@@ -241,6 +257,7 @@ class Session:
                 raise BoundaryError("refused --answers: it is a symlink.")
             if not answers.is_dir():
                 raise InputError(f"--answers is not a directory: {answers}")
+            _check_answers(answers, run_dir)
         if backend == "claude":
             if auth_mode not in AUTH_MODES:
                 raise InputError("--backend claude needs --auth-mode api-key or subscription.")
@@ -330,13 +347,20 @@ class Session:
             raise InputError(f"the answer file is not UTF-8 JSON: {answer}") from None
         if not isinstance(output, dict):
             raise InputError(f"the answer file must hold one JSON object: {answer}")
+        digest = records.sha256(data)
+        # A stage with several calls is run once per answer; the answers already given are
+        # read again each time. They are one call each in the ledger, not one per run.
+        for earlier in calls(self.run_dir):
+            same = (earlier["stage"], earlier["backend"], earlier["prompt_sha256"]) == (
+                stage,
+                "file",
+                row["prompt_sha256"],
+            )
+            if same and earlier.get("answer_sha256") == digest and earlier["status"] == "ok":
+                row.update(earlier)
+                return output
         self._record(
-            row,
-            status="ok",
-            cost_usd=0,
-            cost_known=True,
-            charged_usd=0,
-            answer_sha256=records.sha256(data),
+            row, status="ok", cost_usd=0, cost_known=True, charged_usd=0, answer_sha256=digest
         )
         return output
 

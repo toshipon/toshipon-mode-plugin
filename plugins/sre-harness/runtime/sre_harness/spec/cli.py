@@ -42,6 +42,8 @@ SENDING = (
 def _ingest(args, env, out):
     transport, source = None, {"kind": "files"}
     if args.pr_file is not None:
+        if args.host is not None:
+            raise InputError("--host is GitHub's; --pr-file names no server.")
         transport, source = PrFileTransport(Path(args.pr_file)), {"kind": SOURCE_KIND}
     elif args.fixture is not None:
         transport, source = FixtureTransport(Path(args.fixture)), {"kind": "fixture"}
@@ -101,6 +103,8 @@ def _analyze(args, env, out):
     session = None
     if args.backend is not None:
         session = _session(args, run_dir, env, ANALYZE_SENDING)
+    elif args.answers is not None:
+        raise InputError("--answers is for --backend file; give --backend or drop it.")
     context = {
         "transport": transport,
         "limiter": Limiter(clock, sleep, MAX_WAIT),
@@ -163,6 +167,8 @@ def _sources(args, env, owner, name):
         transport = GhTransport(token, host=args.host, env=env)
         return transport, f"https://{args.host or 'github.com'}/{owner}/{name}.git", token
     given = "--pr-file" if args.pr_file is not None else "--fixture"
+    if args.pr_file is not None and args.host is not None:
+        raise InputError("--host is GitHub's; --pr-file names no server.")
     if args.git_source is None:
         raise InputError(f"{given} needs --git-source <absolute path of a local repository>.")
     local = Path(args.git_source)

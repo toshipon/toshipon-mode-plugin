@@ -134,6 +134,37 @@ def test_file_needs_an_answers_directory_and_only_file_takes_one(run, answers, t
         llm.Session(run, "stub", answers=answers)
 
 
+def test_answers_inside_the_state_root_are_refused(run, home):
+    # The run's own llm-requests/ would be read back as answers.
+    requests = run / llm.REQUESTS_DIR
+    requests.mkdir()
+    for inside in (requests, run, paths.state_root(home)):
+        with pytest.raises(InputError) as refused:
+            llm.Session(run, "file", answers=inside)
+        assert "outside the state root" in str(refused.value)
+
+
+def test_an_answers_directory_others_can_write_to_is_refused(run, answers):
+    answers.chmod(0o777)
+    with pytest.raises(BoundaryError) as refused:
+        llm.Session(run, "file", answers=answers)
+    assert "writable by others" in str(refused.value)
+    answers.chmod(0o755)
+    llm.Session(run, "file", answers=answers)
+
+
+def test_locating_many_shapes_stays_linear():
+    import time
+
+    from sre_harness import privacy
+
+    text = ("AKIA" + "Q7W8E9R0T1Y2U3I4" + "\n") * 60000
+    started = time.monotonic()
+    found = privacy.secret_lines(text)
+    assert time.monotonic() - started < 5
+    assert len(found) == 60000 and found[-1] == ("aws_access_key", 60000)
+
+
 def test_the_same_checks_run_before_a_request_is_written(run, answers):
     session = llm.Session(run, "file", answers=answers, deny_terms=["project falcon"])
     for data in ({"body": "Ship it for Project Falcon."}, {"body": f'key "{PRIVATE_KEY}"'}):

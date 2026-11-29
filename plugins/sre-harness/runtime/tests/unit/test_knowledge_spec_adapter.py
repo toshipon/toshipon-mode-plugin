@@ -470,6 +470,24 @@ def test_a_decision_summary_carries_the_start_of_its_content_after_the_title(env
     assert items["project-alpha:REQ-0001"]["summary"] == "再生: 14 日間再生できる"
 
 
+def test_a_secret_shaped_body_stays_out_of_the_summary(env):
+    key = "AKIA" + "Q7W8E9R0T1Y2U3I4"
+    url = "postgres://app:" + "hunter2hunter2" + "@db.example.invalid/app"
+    drafts = [
+        spec_decision(1, title="接続", content=f"接続には {key} を使う"),
+        spec_decision(2, title="", content=f"接続文字列は {url}"),
+        spec_decision(3, title="全角", content="鍵は ＡＫＩＡ" + "Q7W8E9R0T1Y2U3I4" + " とする"),
+    ]
+    write_spec_run(env, drafts)
+    _, found = changes(env)
+    items = by_key(found.items)
+    assert items["project-alpha:ADR-0001"]["summary"] == "接続"
+    assert items["project-alpha:ADR-0002"]["summary"] == "ADR-0002"  # no title: the written id
+    assert items["project-alpha:ADR-0003"]["summary"] == "全角"
+    for item in found.items:
+        assert key not in item["summary"] and "hunter2" not in item["summary"]
+
+
 def test_paths_come_from_explicit_file_links_only_when_asked(env):
     links = [
         spec_link(1, ("design", "docs/設計/保持期間.md"), ("decision", "DEC-0002"), "depends_on"),
@@ -491,22 +509,34 @@ def test_paths_come_from_explicit_file_links_only_when_asked(env):
     assert items["project-alpha:ADR-0001"]["facets"].get("path_globs", []) == []
 
 
-def test_the_update_counts_statuses_and_says_when_few_are_approved(env, capsys):
+def test_the_update_counts_statuses_and_says_when_decisions_wait_for_one(env, capsys):
     drafts = [spec_decision(n, status="unresolved") for n in (1, 2, 3)]
-    drafts.append(spec_decision(4, status="approved"))
-    write_spec_run(env, drafts)
+    drafts += [spec_decision(4, status="approved"), spec_decision(5, status="proposed")]
+    write_spec_run(env, drafts, [spec_requirement(1)])
     capsys.readouterr()
     code, result = update_spec(env)
     assert code == 0
-    assert result["indexed_by_status"] == {"approved": 1, "unresolved": 3}
+    assert result["indexed_by_status"] == {
+        "decision": {"approved": 1, "proposed": 1, "unresolved": 3},
+        "requirement": {"proposed": 1},
+    }
     stderr = capsys.readouterr().err
-    assert "1 of 4 indexed records are approved" in stderr
+    assert "1 decision(s) are approved; 3 have no status" in stderr and "1 are proposed" in stderr
     assert "--include-proposed" in stderr and "status: approved" in stderr
 
 
-def test_no_note_when_most_records_are_approved(env, capsys):
-    write_spec_run(env, [spec_decision(n) for n in (1, 2, 3)])
+def test_settled_decisions_and_requirements_do_not_raise_the_note(env, capsys):
+    # Rejected and superseded decisions cannot be approved, and a requirement is always
+    # proposed: a status line would change none of them.
+    drafts = [
+        spec_decision(1, status="approved"),
+        spec_decision(2, status="approved", supersedes=["ADR-0001"]),
+        spec_decision(3, status="rejected"),
+        spec_decision(4, status="rejected"),
+        spec_decision(5, status="proposed"),
+    ]
+    write_spec_run(env, drafts, [spec_requirement(n) for n in (1, 2, 3)])
     capsys.readouterr()
     code, result = update_spec(env)
-    assert code == 0 and result["indexed_by_status"] == {"approved": 3}
-    assert "approved" not in capsys.readouterr().err
+    assert code == 0 and result["indexed_by_status"]["requirement"] == {"proposed": 3}
+    assert "note:" not in capsys.readouterr().err

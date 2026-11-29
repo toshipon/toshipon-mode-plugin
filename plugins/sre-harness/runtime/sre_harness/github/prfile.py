@@ -30,7 +30,8 @@ from .rest import parse_response
 
 SCHEMA = "pr-input"
 SOURCE_KIND = "pr-file"
-MAX_FILE_BYTES = 256 * 1024 * 1024
+MAX_FILE_BYTES = 64 * 1024 * 1024
+MAX_PROBLEMS = 5  # schema problems a refusal lists; the rest are not walked
 DEFAULT_PER_PAGE = 30  # GitHub's default page size
 THREAD_PAGE = 50  # review_threads.graphql: reviewThreads(first: 50), comments(first: 50)
 COMMENT_PAGE = 50
@@ -61,18 +62,20 @@ def _read(path):
 
 
 def _twice(values):
-    seen, found = set(), []
-    for value in values:
+    """The 1-based position of the first value that was already seen, or None."""
+    seen = set()
+    for position, value in enumerate(values, start=1):
         key = str(value)
-        if key in seen and key not in found:
-            found.append(key)
+        if key in seen:
+            return position
         seen.add(key)
-    return found
+    return None
 
 
 def _check_ids(pull):
     """Ids name one item each: a thread, a comment of any thread, a review, a conversation
-    comment. The schema cannot say that, and a second use would silently replace the first."""
+    comment. The schema cannot say that, and a second use would silently replace the first.
+    The refusal gives the position, not the id: an id is text of the file."""
     threads = pull.get("threads", [])
     kinds = {
         "thread": [thread["id"] for thread in threads],
@@ -81,11 +84,11 @@ def _check_ids(pull):
         "comment": [comment["id"] for comment in pull.get("comments", [])],
     }
     for kind, ids in kinds.items():
-        repeated = _twice(ids)
-        if repeated:
+        position = _twice(ids)
+        if position is not None:
             raise InputError(
-                f"--pr-file: pull request {pull['number']} uses {kind} id {repeated[0]} more "
-                "than once; ids must be unique in a pull request."
+                f"--pr-file: in pull request {pull['number']}, {kind} number {position} uses "
+                f"an id an earlier {kind} has; ids must be unique in a pull request."
             )
 
 
@@ -265,19 +268,28 @@ def _connection(items, start, size, prefix):
 
 
 class PrFileTransport:
+    source_kind = SOURCE_KIND  # what `source_id` starts with in place of `github`
+
     def __init__(self, path, repo=None):
         """`repo` is the command's --repo; without one (`spec ingest`, whose manifest names
         the repository per entry) the file's own is used and any other is not found."""
         value = _read(path)
-        problems = records.violations(SCHEMA, value)
+        # A refusal names where the file is wrong and which rule it breaks, never what the
+        # file holds there: its text comes from pull requests.
+        problems = records.first_violation_paths(SCHEMA, value, MAX_PROBLEMS)
         if problems:
-            raise InputError("--pr-file does not follow pr-input: " + "; ".join(problems[:5]))
+            raise InputError(
+                "--pr-file does not follow schemas/pr-input.schema.json: " + "; ".join(problems)
+            )
         repo = repo or value["repo"]
         if value["repo"] != repo:
-            raise InputError(f"--pr-file is for {value['repo']}, not for --repo {repo}.")
+            raise InputError(f"--pr-file is for another repo than --repo {repo}.")
         numbers = [pull["number"] for pull in value["pull_requests"]]
-        if _twice(numbers):
-            raise InputError(f"--pr-file lists pull request {_twice(numbers)[0]} more than once.")
+        position = _twice(numbers)
+        if position is not None:
+            raise InputError(
+                f"--pr-file: pull_requests/{position - 1} has the number of an earlier one."
+            )
         self.path = Path(path)
         self.owner, self.name = repo.split("/", 1)
         members = frozenset(value.get("members", ()))

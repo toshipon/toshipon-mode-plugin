@@ -82,3 +82,59 @@ def test_spec_analyze_with_a_pr_file_needs_a_git_source(tmp_path, home):
     argv = ["spec", "analyze", "--run", "run-20260115T000000Z-0000abcd", "--prs", "open"]
     code, _ = run_cli([*argv, *REPO_ARGS, "--pr-file", str(path)], home)
     assert code == 2
+
+
+def test_spec_ingest_reads_a_manifest_pull_request_from_a_pr_file(tmp_path, home):
+    from examples.synthetic import spec_scenarios
+    from tests.helpers import read_jsonl as rows
+
+    manifest = spec_scenarios.write_workspace(tmp_path / "ws", github=True)
+    value = {
+        "schema_version": 1,
+        "repo": spec_scenarios.REPO,
+        "pull_requests": [
+            {
+                "number": spec_scenarios.PULL,
+                "title": "保持期間を 14 日にする",
+                "body": "## 背景\n\n監査の再生に 10 日かかる。",
+                "state": "open",
+                "created_at": "2026-01-10T00:00:00Z",
+                "base": {"sha": "2" * 40},
+                "head": {"sha": spec_scenarios.PULL_HEAD},
+                "comments": [{"id": 1, "author": "alice", "body": "賛成です。"}],
+            }
+        ],
+    }
+    path = write_pr_input(tmp_path / "prs.json", value)
+    code, summary = run_cli(
+        ["spec", "ingest", "--manifest", str(manifest), "--pr-file", str(path)], home
+    )
+    assert code in (0, 1), summary  # the workspace lists one absent file on purpose
+    documents = rows(run_dir(home, summary["run_id"]) / "documents.jsonl")
+    from_pr = [d for d in documents if d["kind"].startswith("github_")]
+    assert {d["kind"] for d in from_pr} == {"github_pr", "github_issue_comment"}
+    wanted = f"pr-file:{spec_scenarios.REPO}#{spec_scenarios.PULL}"
+    assert {d["provenance"]["source_id"] for d in from_pr} == {wanted}
+    code, _ = run_cli(
+        [
+            "spec",
+            "ingest",
+            "--manifest",
+            str(manifest),
+            "--pr-file",
+            str(path),
+            "--host",
+            "h.invalid",
+        ],
+        home,
+    )
+    assert code == 2
+
+
+def test_spec_analyze_refuses_a_host_with_a_pr_file(tmp_path, home):
+    path = write_pr_input(
+        tmp_path / "prs.json", {"schema_version": 1, "repo": REPO_ARGS[1], "pull_requests": []}
+    )
+    argv = ["spec", "analyze", "--run", "run-20260115T000000Z-0000abcd", "--prs", "open"]
+    argv += [*REPO_ARGS, "--pr-file", str(path), "--git-source", str(tmp_path)]
+    assert run_cli([*argv, "--host", "ghe.example.invalid"], home)[0] == 2

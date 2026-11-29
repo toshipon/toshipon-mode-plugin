@@ -196,6 +196,10 @@ def load_rules(directory, skip_over_limit=False):
                     "instead of cutting it.",
                 )
                 continue
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                raise InputError(f"the rule file {relative} is not UTF-8 text.") from None
             if total + len(data) > MAX_RULES_BYTES:
                 leave_out(
                     relative,
@@ -205,10 +209,6 @@ def load_rules(directory, skip_over_limit=False):
                     "stopped instead of cutting them.",
                 )
                 continue
-            try:
-                text = data.decode("utf-8")
-            except UnicodeDecodeError:
-                raise InputError(f"the rule file {relative} is not UTF-8 text.") from None
             total += len(data)
             statements += _statements(relative, text)
     return statements, sorted(skipped), over

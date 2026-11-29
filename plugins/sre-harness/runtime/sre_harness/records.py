@@ -1,6 +1,7 @@
 """Shared record plumbing: canonical JSON, hashes, ids, schema validation, JSONL files."""
 
 import hashlib
+import itertools
 import json
 import re
 from datetime import datetime, timezone
@@ -87,6 +88,16 @@ def violation_paths(name, value, definition=None):
         reference = {"$ref": f"urn:sre-harness:{name}#/$defs/{definition}"}
         validator = validator.evolve(schema=reference)
     errors = sorted(validator.iter_errors(value), key=lambda error: list(error.absolute_path))
+    return [
+        f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.validator}"
+        for error in errors
+    ]
+
+
+def first_violation_paths(name, value, limit):
+    """Up to `limit` of `violation_paths`, in the order the validator meets them, without
+    collecting the rest: for a large input from outside, where every item may be wrong."""
+    errors = itertools.islice(_validator(name).iter_errors(value), limit)
     return [
         f"{'/'.join(str(part) for part in error.absolute_path) or '<root>'}: {error.validator}"
         for error in errors

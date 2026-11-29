@@ -150,12 +150,17 @@ def test_split_says_whether_the_evaluation_side_can_be_evaluated(tmp_path, home,
     assert "3 evaluation PR(s) with hunks, fewer than 30" in stderr and "unevaluable" in stderr
 
 
-def test_the_forecast_counts_what_evaluate_counts(tmp_path, home, clock, monkeypatch):
-    from sre_harness.review import evaluate, metrics
-
-    monkeypatch.setitem(metrics.THRESHOLDS, "min_prs", 3)
-    run_id, code, summary = made_split(tmp_path, home, evaluation_scenario())
-    assert summary["evaluation_forecast"] == {"prs_with_hunks": 3, "min_prs": 3, "evaluable": True}
-    split = split_stage.load(run_dir(home, run_id) / "split.json")
-    units, _, _ = evaluate.build_units(run_dir(home, run_id), split)
-    assert len({unit["pr"] for unit in units}) == 3
+def test_the_forecast_is_the_number_evaluate_reports(tmp_path, home, clock):
+    run_id, split_path = generated_run(tmp_path, home, evaluation_scenario())
+    argv = ["review", "evaluate", "--run", run_id, "--split", split_path, "--backend", "stub"]
+    code, _ = run_cli(argv, home)
+    assert code == 0
+    evaluation = json.loads((run_dir(home, run_id) / "evaluation.json").read_text())
+    assert evaluation["status"] == "unevaluable"
+    code, again = run_cli(["review", "split", "--run", run_id, "--t1", SPLIT_T1], home)
+    assert code == 0
+    forecast = again["evaluation_forecast"]
+    assert forecast["evaluable"] is False
+    assert (
+        f"{forecast['prs_with_hunks']} < {forecast['min_prs']}" in evaluation["unevaluable_reason"]
+    )

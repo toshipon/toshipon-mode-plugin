@@ -259,6 +259,17 @@ def test_rule_files_over_the_limits_can_be_left_out_and_are_reported(
     assert "3 rule file(s) were left out" in capsys.readouterr().err
 
 
+def test_a_file_that_is_not_text_is_an_error_even_when_it_would_be_left_out(
+    tmp_path, home, clock, monkeypatch
+):
+    monkeypatch.setattr(classify, "MAX_RULES_BYTES", 300)
+    run_id = analyzed_run(tmp_path, home)
+    rules = write_rules(tmp_path / "rules")
+    (rules / "zz-binary.md").write_bytes(b"\xff\xfe" * 200)
+    code, _, _, _ = classified(home, run_id, rules, "--skip-rules-over-limit")
+    assert code == 2
+
+
 def test_without_the_flag_the_summary_has_no_over_limit_list(scenario):
     assert "rule_files_over_limit" not in scenario[1]
 

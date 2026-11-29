@@ -78,10 +78,13 @@ def secret_lines(text):
     is where the match starts; the matched text itself is never returned."""
     found = []
     for name, pattern in _SECRETS.items():
+        line, counted = 1, 0  # newlines are counted once, from the match before
         for match in pattern.finditer(text):
             if name == "url_credentials" and _PLACEHOLDER.fullmatch(match["password"]):
                 continue
-            found.append((name, text.count("\n", 0, match.start()) + 1))
+            line += text.count("\n", counted, match.start())
+            counted = match.start()
+            found.append((name, line))
     return found
 
 

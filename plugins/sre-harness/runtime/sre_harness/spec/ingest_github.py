@@ -99,7 +99,9 @@ def read_pull(transport, limiter, entry, now):
     repo, number = entry["repo"], entry["pull"]
     owner, name = repo.split("/", 1)
     values = {"owner": owner, "repo": name, "number": number}
-    source_id = f"github:{repo}#{number}"
+    # A pr-file is not GitHub: its documents say so, as its review threads do.
+    origin = getattr(transport, "source_kind", "github")
+    source_id = f"{origin}:{repo}#{number}"
     request = {"kind": "rest", "endpoint": "pull", "number": number}
     try:
         response, data = _get(transport, limiter, "pull", values, {}, request)

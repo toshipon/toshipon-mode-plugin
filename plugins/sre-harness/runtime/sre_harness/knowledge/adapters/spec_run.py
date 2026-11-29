@@ -49,7 +49,7 @@ an older run held leaves the index. The cursor is the run id and the sha256 of i
 
 import re
 
-from ... import globs, paths, records
+from ... import globs, paths, privacy, records
 from ...errors import InputError
 from ...spec import registry as spec_registry
 from .. import config, model
@@ -104,8 +104,12 @@ def _line(text):
 
 def _summary(title, body, fallback):
     """One line a search result can be read by: the title, then the start of the body when
-    the body says more than the title does. Cut at SUMMARY_LENGTH with an ellipsis."""
+    the body says more than the title does. Cut at SUMMARY_LENGTH with an ellipsis. A body
+    that holds a secret shape is left out: `knowledge search` prints summaries as they are,
+    while the text itself is only read through `knowledge fetch`, which withholds it."""
     title, body = _line(title), _line(body)
+    if privacy.find_secrets(privacy.forms(body)):
+        body = ""
     if title and body and not body.startswith(title):
         text = f"{title}: {body}"
     else:

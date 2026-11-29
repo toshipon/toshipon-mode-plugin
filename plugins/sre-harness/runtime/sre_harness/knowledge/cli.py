@@ -98,16 +98,20 @@ def _update(args, env, out):
 
 
 def _few_approved_note(by_status):
-    """A search returns approved records only. When most of what a spec run gave is not
-    approved, say so and say where the status is read from."""
-    total, approved = sum(by_status.values()), by_status.get("approved", 0)
-    if total and approved * 2 < total:
+    """A search returns approved records only. When more decisions wait for a status than
+    have one, say so and say where the status is read from. Rejected and superseded decisions
+    are settled, and a requirement is always proposed: neither is counted."""
+    decisions = by_status.get("decision", {})
+    approved = decisions.get("approved", 0)
+    unresolved, proposed = decisions.get("unresolved", 0), decisions.get("proposed", 0)
+    if unresolved + proposed > approved:
         print(
-            f"note: {approved} of {total} indexed records are approved. `knowledge search` "
-            "returns approved records only: pass --include-proposed to see the rest, or write "
-            "each decision's status where `spec extract` reads it (front-matter `status: "
-            "approved`, or a `Status: approved` / `状態: 承認済み` line), then run extract and "
-            "this update again. A requirement is always indexed as proposed.",
+            f"note: {approved} decision(s) are approved; {unresolved} have no status the "
+            f"harness reads (unresolved) and {proposed} are proposed. `knowledge search` "
+            "returns approved records only: pass --include-proposed to see the proposed ones, "
+            "or write each decision's status where `spec extract` reads it (front-matter "
+            "`status: approved`, or a `Status: approved` / `状態: 承認済み` line), then run "
+            "extract and this update again.",
             file=sys.stderr,
         )
 
