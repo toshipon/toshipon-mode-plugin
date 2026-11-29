@@ -87,3 +87,21 @@ def test_the_build_context_lets_only_the_runtime_in():
     sources = [path for path in copied if not path.startswith("/")]
     for source in sources:
         assert any(source.rstrip("/") == path.rstrip("/") for path in allowed), source
+
+
+def test_the_agent_files_the_stages_read_are_in_the_image():
+    # `spec audit` and `review evaluate` read their instructions from agents/*.md.
+    assert any(copy.split()[0] == "agents" for copy in of("COPY")), of("COPY")
+    from sre_harness.review import evaluate
+    from sre_harness.spec import audit
+
+    for path in (audit.AGENT, evaluate.JUDGE_AGENT):
+        assert path.parent == PLUGIN / "agents" and path.is_file()
+    (target,) = [copy.split()[-1] for copy in of("COPY") if copy.split()[0] == "agents"]
+    assert target.rstrip("/") == "/opt/sre-harness/agents"
+
+
+def test_the_image_is_labelled_with_the_hash_of_its_runtime_files():
+    labels = " ".join(of("LABEL"))
+    assert "io.github.toshipon.sre-harness.runtime-sha256" in labels
+    assert "SRE_HARNESS_RUNTIME_SHA256" in " ".join(of("ARG"))

@@ -11,8 +11,12 @@
 FROM python:3.13.1-slim-bookworm@sha256:031ebf3cde9f3719d2db385233bcb18df5162038e9cda20e64e08f49f4b47a2f
 
 ARG SRE_HARNESS_VERSION=unknown
+# The hash of the files copied below, as the launcher computes it (`runtime_hash`). The plugin
+# version alone does not say which runtime an image holds; the launcher compares this label.
+ARG SRE_HARNESS_RUNTIME_SHA256=unknown
 LABEL org.opencontainers.image.title="sre-harness" \
-      org.opencontainers.image.version="${SRE_HARNESS_VERSION}"
+      org.opencontainers.image.version="${SRE_HARNESS_VERSION}" \
+      io.github.toshipon.sre-harness.runtime-sha256="${SRE_HARNESS_RUNTIME_SHA256}"
 
 # git only: `knowledge fetch` reads `git:` evidence with `git cat-file` from the bare
 # repositories under the state root. No gh, claude, opa, sqlite-vec or embedding model.
@@ -30,6 +34,8 @@ RUN python -m pip install --no-cache-dir --disable-pip-version-check \
 COPY runtime/sre_harness_main.py runtime/container_state.py /opt/sre-harness/runtime/
 COPY runtime/schemas /opt/sre-harness/runtime/schemas
 COPY runtime/sre_harness /opt/sre-harness/runtime/sre_harness
+# The instructions `spec audit` and `review evaluate` read (text only; nothing here runs).
+COPY agents /opt/sre-harness/agents
 
 # The build stops here when this SQLite has no FTS5: the knowledge index needs it.
 RUN python -I -c "import sys; sys.path.insert(0, '/opt/sre-harness/runtime'); \

@@ -546,8 +546,57 @@ def prepare(work):
     return host_env, root, corpus
 
 
+AGENT_FILES = (
+    "import sys; sys.path.insert(0, '/opt/sre-harness/runtime'); "
+    "from sre_harness.review import evaluate; from sre_harness.spec import audit; "
+    "audit.instructions(); evaluate.judge_instructions()"
+)
+RULES = "# HTTP\n\n- Every outbound HTTP client call must set a timeout.\n"
+PERIOD = ["--since", "2026-01-01T00:00:00Z", "--until", "2026-02-28T00:00:00Z"]
+
+
+def offline_stages(state):
+    """The review stages that send nothing, in the container: a synthetic fixture read from
+    the working directory, the stub backend, the run on the state volume."""
+    from examples.synthetic.github_responses import SPLIT_T1, evaluation_scenario
+
+    evaluation_scenario().write(state.work / "fixture")
+    (state.work / "rules").mkdir()
+    (state.work / "rules" / "http.md").write_text(RULES, encoding="utf-8")
+
+    def stage(*argv):
+        done = state.harness(["review", *argv])
+        if done.returncode != 0:
+            raise RuntimeError(f"review {argv[0]}: exit {done.returncode}: {done.stderr[-300:]}")
+        return json.loads(done.stdout)
+
+    try:
+        collected = stage("collect", "--repo", "example-org/demo", *PERIOD, "--fixture", "fixture")
+        run = ["--run", collected["run_id"]]
+        stage("normalize", *run)
+        split = ["--split", stage("split", *run, "--t1", SPLIT_T1)["split"]]
+        stub = ["--backend", "stub"]
+        stage("analyze", *run, *stub, *split)
+        stage("classify", *run, *stub, "--existing-rules", "rules")
+        stage("generate", *run, *stub, *split)
+        stage("evaluate", *run, *stub, *split)
+    except (RuntimeError, ValueError, KeyError) as error:
+        print(f"offline stages: {error}", file=sys.stderr)
+        return False
+    return True
+
+
+def agent_files_in_image(image):
+    """`spec audit` and `review evaluate` read agents/*.md: the image must hold them."""
+    done = docker(
+        "run", *HARDENING, "--entrypoint", "python", image, "-I", "-c", AGENT_FILES, check=False
+    )
+    return done.returncode == 0
+
+
 def smoke_checks(state):
-    """status (fts5), update, search, fetch through the wrapper."""
+    """status (fts5), update, search, fetch through the wrapper; the stages that send nothing
+    run, and one that would send is refused before any container starts."""
     status = state.harness(["knowledge", "status"])
     updated = state.harness(["knowledge", "update", "--source", "file", "--input", "corpus.json"])
     found = state.harness(SEARCH)
@@ -558,6 +607,12 @@ def smoke_checks(state):
         "search": found.returncode == 0 and bool(json.loads(found.stdout)["records"]),
         "fetch": fetched.returncode == 0 and json.loads(fetched.stdout)["status"] == "ok",
         "backup_restore": backup_restore(state),
+        "offline_stages": offline_stages(state),
+        "agent_files_in_image": agent_files_in_image(state.image),
+        "sending_refused": state.wrapper(
+            ["review", "analyze", "--run", "run-x", "--backend", "claude"]
+        ).returncode
+        == 2,
     }
 
 
