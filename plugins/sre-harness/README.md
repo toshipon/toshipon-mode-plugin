@@ -1472,7 +1472,7 @@ $H review approve --run run-... --candidate IC-0001 --reviewer alice --reason ".
 - **hunk を持つ評価用 PR が 30 件未満の指標は数値ではなく `unevaluable` です。** `status: unevaluable` と理由を記録し、exit 0 で終わります。件数（`counts`）は出すので、どの hunk で何が起きたかは読めます。このとき候補は `evaluated` にならず `proposed` のままで（評価済みだったものは `proposed` に戻り）、`history` の最後に `unevaluable: <理由>` の記録が残ります。
 - **評価用 PR が 30 件に満たないリポジトリでは、候補は承認できません。** 件数を満たす期間で split を作り直し（`--t1` を早める、収集の期間を延ばす）、analyze からやり直してください。
 - `criteria_hash` は split の hash、指標の定義、閾値（30 件、95%、seed、回数）、ラベルの規則の hash です。`--seed` や `--resamples` を変えると別の評価になります。adjudication は基準ではなく正解の補正なので、`adjudication_sha256` として別に記録します。
-- 工数は review の各段の wall-clock（`timings.jsonl`）、コストは `llm-calls.jsonl` の集計で、`costBasis` を併記します。subscription 認証の費用は請求額ではありません。
+- 工数は review の各段の wall-clock（`timings.jsonl`）、コストは `llm-calls.jsonl` の集計で、`costBasis` を併記します。`timings.jsonl` の行は、段の名前、開始時刻、秒数、exit code を持ちます。品質 gate・入力の誤り・安全境界で止まった段も、exit code（1〜3）の行を残します（メッセージは残しません）。evaluate の行には、測れたかどうか（`outcome`: `evaluated` か `unevaluable`）が入ります。toshipon-mode plugin の `insight-discovery` は、この行と各段の status だけを読んで、失敗の回数を数えられます（`insight ingest --source sre_harness`）。subscription 認証の費用は請求額ではありません。
 - `evaluation.md` に載せる題名や path は escape し、リンクと画像の記法を通しません。
 - 本文 `body.md` を人が編集した場合、次の evaluate がそれを新しい版（`version` + 1、status は proposed から evaluated）として評価します。検査ブロックが読めない本文は `check_failed` になり、承認できません。
 
