@@ -11,7 +11,6 @@ from ..errors import (
     EXIT_OK,
     EXIT_QUALITY,
     BoundaryError,
-    HarnessError,
     InputError,
     QualityGateError,
 )
@@ -293,8 +292,10 @@ def _timed(stage, handler):
         except (QualityGateError, InputError, BoundaryError) as stopped:
             try:
                 record(args, env, started, started_at, stopped.exit_code)
-            except HarnessError:
-                pass  # no such run, or it cannot be written: the stage's own error stands
+            except Exception:
+                # No such run, a row that cannot be read or written: whatever goes wrong
+                # here, the stage's own error is the one the caller gets.
+                pass
             raise
         record(args, env, started, started_at, code)
         return code

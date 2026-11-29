@@ -97,6 +97,7 @@ sre-harness の run がどう終わったかを、失敗の信号として数え
 - label は `sre:<段>:<結果>` です（例: `sre:review_analyze:exit_3`、`sre:spec_audit:blocked`、`sre:review_evaluate:unevaluable`）。同じ label が複数の run に現れると、信号になります。
 - 表にある値だけを読みます。それ以外の値（知らない段の名前、範囲の外の exit code、知らない status）は `format_unrecognized` に数え、写しません。symlink の run と file は読みません。
 - review の段の exit code は、sre-harness が `timings.jsonl` に残したものです。spec・iac・knowledge の段は exit code を残さないので、status のファイルに出る結果だけを数えます。存在しない run を指定した誤りのように、run に書けない失敗も数えられません。
+- 同じ行かどうかは、段の開始時刻（`started_at`）で見分けます。sre-harness が `timings.jsonl` を書き直しても、取り込み済みの行は重複しません。
 - 評価の結果のファイルは開きません。測れたかどうか（`unevaluable`）は、`timings.jsonl` の evaluate の行の `outcome` から読みます。
 - sre-harness は import しません。2 つの plugin は別々に入り、この adapter は run の directory の形だけに依存します。
 
@@ -208,7 +209,7 @@ insight status                    # 件数、次の行動、今週の選択、�
 | `agents.analyst` / `agents.auditor` | なし | 自動実行で使う adapter。形は土台の `agents` と同じ（`claude` か `argv`） |
 | `search.allowed_domains` | 空 | 出典として記録できる host。空のままでは出典を記録できない |
 
-adapter を設定しなくても、対話で `step prompt` / `step record` を使えば全段を進められます。`run --daily --dry-run` は、`agents`（analyst と auditor が `configured` か `not_configured` か）、`blocked`（この実行で要るのに設定されていない adapter）、`ready` を返します。`blocked` があるとき、`run --daily` は取り込みもサイクルの開始もせずに exit 2 で止まります。`claude` adapter は土台の `agents.claude_argv` が組み立てるコマンドで起動され、ツール無し・MCP 無し・セッション保存無しで動きます。
+adapter を設定しなくても、対話で `step prompt` / `step record` を使えば全段を進められます。`run --daily --dry-run` は、`agents`（analyst と auditor が `configured` か `not_configured` か）、`blocked`（この実行で要るのに設定されていない adapter）、`ready` を返します。`blocked` は、この実行が届く段（開いているサイクルの残りと、呼び出しの上限に余りがあれば次のサイクルの段）を見ます。`run --daily` は、`blocked` に出た adapter が要る段で exit 2 で止まります。1 歩も進めない実行は何も変えません。開いているサイクルの次の段がそれなら取り込みの前に止まり、新しいサイクルの最初の段がそれならサイクルを開きません（取り込んだ証拠は残ります）。途中の段なら、その手前までを記録して止まります。analyst だけを設定して audit を手で記録する使い方は、これまでどおりです。`claude` adapter は土台の `agents.claude_argv` が組み立てるコマンドで起動され、ツール無し・MCP 無し・セッション保存無しで動きます。
 
 ## 状態の場所と削除
 

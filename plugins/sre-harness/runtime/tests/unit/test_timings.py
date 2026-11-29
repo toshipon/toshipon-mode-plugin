@@ -41,8 +41,20 @@ def test_evaluate_says_whether_it_could_measure(tmp_path, home, clock):
     assert all("outcome" not in row for row in rows(home, run_id)[:-1])
 
 
-def test_an_error_about_a_run_that_does_not_exist_records_nothing(home, clock):
-    code, _ = run_cli(["review", "normalize", "--run", "run-20260101T000000Z-0000abcd"], home)
-    assert code == 2
-    code, _ = run_cli(["review", "normalize", "--run", "../outside"], home)
-    assert code == 2
+def test_an_error_about_a_run_that_does_not_exist_writes_no_run(home, clock):
+    for name in ("run-20260101T000000Z-0000abcd", "../outside"):
+        code, _ = run_cli(["review", "normalize", "--run", name], home)
+        assert code == 2
+    runs = run_dir(home, "x").parent
+    assert not runs.exists() or list(runs.iterdir()) == []
+
+
+def test_a_row_that_cannot_be_written_leaves_the_stage_error_as_it_was(tmp_path, home, clock):
+    run_id = prepared_run(tmp_path, home, review_learning_scenario())
+    timings = run_dir(home, run_id) / evaluate_stage.TIMINGS
+    argv = ["review", "analyze", "--run", run_id, "--backend", "claude"]  # an input error
+    timings.write_bytes(b"\xff\xfe not utf-8\n")
+    assert run_cli(argv, home)[0] == 2
+    timings.unlink()
+    timings.mkdir()
+    assert run_cli(argv, home)[0] == 2

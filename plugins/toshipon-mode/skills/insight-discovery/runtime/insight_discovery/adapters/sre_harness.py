@@ -103,15 +103,23 @@ def _exits(run, limits, stats):
             continue
         try:
             row = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             row = None
         row = row if isinstance(row, dict) else {}
         stage, code = row.get("stage"), row.get("exit_code")
-        if stage not in REVIEW_STAGES or isinstance(code, bool) or code not in EXIT_CODES:
+        # Types first: a list is not hashable, and 1.0 or True would pass for the code 1.
+        if not isinstance(stage, str) or stage not in REVIEW_STAGES or type(code) is not int:
             stats["format_unrecognized"] += 1
             continue
+        if code not in EXIT_CODES:
+            stats["format_unrecognized"] += 1
+            continue
+        # A row is told apart by when its stage started, not by where it sits: the file is
+        # rewritten by the harness, and a position would change with it.
+        started = row.get("started_at")
+        where = f"{TIMINGS}:{started if isinstance(started, str) else position}"
         if EXIT_CODES[code]:
-            yield EXIT_CODES[code], f"sre:review_{stage}:exit_{code}", f"{TIMINGS}:{position}"
+            yield EXIT_CODES[code], f"sre:review_{stage}:exit_{code}", where
         outcome = row.get("outcome")
         if outcome is None:
             continue
@@ -119,7 +127,7 @@ def _exits(run, limits, stats):
         if not isinstance(outcome, str) or outcome not in known:
             stats["format_unrecognized"] += 1
         elif known[outcome]:
-            yield known[outcome], f"sre:review_{stage}:{outcome}", f"{TIMINGS}:{position}:outcome"
+            yield known[outcome], f"sre:review_{stage}:{outcome}", f"{where}:outcome"
 
 
 def collect(path, context):
@@ -151,7 +159,7 @@ def collect(path, context):
                         "task_key": f"sre-run:{task}",
                         "domain_tag": DOMAIN,
                         "unit": sha256(f"{run.name}|{where}")[:16],
-                        "locator": f"sre-runs/{task}/{where.split(':')[0]}",
+                        "locator": f"sre-runs/{task}/{where.split(':')[0]}",  # the file only
                         "classification": "internal",
                     }
                 )

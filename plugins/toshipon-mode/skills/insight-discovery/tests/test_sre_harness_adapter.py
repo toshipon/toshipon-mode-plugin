@@ -39,9 +39,10 @@ class SreHarnessRuns(InsightCase):
                 {"stage": "evaluate", "exit_code": 0, "seconds": 0.3, "outcome": "unevaluable"},
             ],
         )
-        # The file with the measured results holds free text; it is never opened.
+        # The file with the measured results is not opened: unreadable, it stops nothing
+        # and is not counted as a file the adapter could not understand.
         results = self.home / "sre-harness" / "runs" / REVIEW / "evaluation.json"
-        results.write_text(json.dumps({"status": "unevaluable", "reason": "FREE TEXT 3 < 30"}))
+        results.write_bytes(b"\xff\xfe FREE TEXT {broken")
         write_run(
             self.home,
             SPEC,
@@ -60,6 +61,7 @@ class SreHarnessRuns(InsightCase):
         self.synthetic_runs()
         stats = self.ingest("sre_harness")
         self.assertEqual(stats["added"], 10)
+        self.assertNotIn("format_unrecognized", stats)
         items = list(self.state()["evidence"].values())
         labels = sorted(item["label"] for item in items)
         self.assertEqual(
@@ -126,6 +128,34 @@ class SreHarnessRuns(InsightCase):
         stats = self.ingest("sre_harness")
         self.assertEqual(stats, {"format_unrecognized": 8})
         self.assertEqual(self.state()["evidence"], {})
+
+    def test_rows_of_the_wrong_type_are_counted_and_stop_nothing(self):
+        run = write_run(self.home, REVIEW, collect_json={"status": "partial"})
+        rows = [
+            {"stage": {"x": 1}, "exit_code": 1},
+            {"stage": "collect", "exit_code": [1]},
+            {"stage": "collect", "exit_code": 1.0},
+            {"stage": "collect", "exit_code": True},
+            {"stage": ["collect"], "exit_code": 2},
+            ["a", "list"],
+        ]
+        text = "".join(json.dumps(row) + "\n" for row in rows) + "[" * 100000 + "\n"
+        (run / "timings.jsonl").write_text(text, encoding="utf-8")
+        stats = self.ingest("sre_harness")
+        self.assertEqual(stats["format_unrecognized"], 7)
+        labels = [item["label"] for item in self.state()["evidence"].values()]
+        self.assertEqual(labels, ["sre:review_collect:partial"])
+
+    def test_a_rewritten_timings_file_adds_nothing_for_rows_already_seen(self):
+        first = {"stage": "analyze", "exit_code": 3, "started_at": "2026-01-05T00:00:01Z"}
+        again = {"stage": "analyze", "exit_code": 3, "started_at": "2026-01-05T00:05:00Z"}
+        run = write_run(self.home, REVIEW, timings_jsonl=[first])
+        self.assertEqual(self.ingest("sre_harness")["added"], 1)
+        ok = {"stage": "normalize", "exit_code": 0, "started_at": "2026-01-05T00:00:00Z"}
+        rows = [ok, first, again]  # a row before it, and the same failure once more later
+        (run / "timings.jsonl").write_text("".join(json.dumps(row) + "\n" for row in rows))
+        stats = self.ingest("sre_harness")
+        self.assertEqual((stats["added"], stats["duplicate"]), (1, 1))
 
     def test_links_and_odd_directory_names_are_not_followed(self):
         outside = self.tmp / "outside"
