@@ -143,6 +143,23 @@ def _classify(args, env, out):
     return EXIT_OK
 
 
+def _evaluation_forecast(run_dir, split):
+    """What `review evaluate` will count on this split: the evaluation PRs that have a hunk,
+    against the smallest number it gives metrics for. Said here, before analyze and generate
+    are paid for."""
+    units, _, _ = evaluate_stage.build_units(run_dir, split)
+    with_hunks = len({unit["pr"] for unit in units})
+    minimum = evaluate_stage.metrics.THRESHOLDS["min_prs"]
+    if with_hunks < minimum:
+        print(
+            f"note: {with_hunks} evaluation PR(s) with hunks, fewer than {minimum}: `review "
+            "evaluate` on this split will end unevaluable. Move --t1 earlier or collect a "
+            "longer period.",
+            file=sys.stderr,
+        )
+    return {"prs_with_hunks": with_hunks, "min_prs": minimum, "evaluable": with_hunks >= minimum}
+
+
 def _split(args, env, out):
     if not _TIME.fullmatch(args.t1):
         raise InputError("--t1 must be UTC like 2026-01-31T00:00:00Z.")
@@ -158,6 +175,7 @@ def _split(args, env, out):
         "evaluation_prs": len(made["evaluation"]["prs"]),
         "dropped": made["generation"]["dropped"],
         "excluded": {key: len(value) for key, value in made["excluded"].items()},
+        "evaluation_forecast": _evaluation_forecast(run_dir, made),
     }
     print(json.dumps(summary, indent=2), file=out)
     return EXIT_OK

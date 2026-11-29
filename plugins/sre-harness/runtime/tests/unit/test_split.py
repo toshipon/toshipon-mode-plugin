@@ -137,3 +137,25 @@ def test_excluding_a_pr_the_run_did_not_collect_is_an_input_error(tmp_path, home
     run_id, code, _ = made_split(tmp_path, home, evaluation_scenario(), "--exclude-pr", "9999")
     assert code == 2
     assert not (run_dir(home, run_id) / "split.json").exists()
+
+
+def test_split_says_whether_the_evaluation_side_can_be_evaluated(tmp_path, home, clock, capsys):
+    capsys.readouterr()
+    _, code, summary = made_split(tmp_path, home, evaluation_scenario())
+    assert code == 0
+    forecast = summary["evaluation_forecast"]
+    assert forecast["prs_with_hunks"] == 3 and forecast["min_prs"] == 30
+    assert forecast["evaluable"] is False
+    stderr = capsys.readouterr().err
+    assert "3 evaluation PR(s) with hunks, fewer than 30" in stderr and "unevaluable" in stderr
+
+
+def test_the_forecast_counts_what_evaluate_counts(tmp_path, home, clock, monkeypatch):
+    from sre_harness.review import evaluate, metrics
+
+    monkeypatch.setitem(metrics.THRESHOLDS, "min_prs", 3)
+    run_id, code, summary = made_split(tmp_path, home, evaluation_scenario())
+    assert summary["evaluation_forecast"] == {"prs_with_hunks": 3, "min_prs": 3, "evaluable": True}
+    split = split_stage.load(run_dir(home, run_id) / "split.json")
+    units, _, _ = evaluate.build_units(run_dir(home, run_id), split)
+    assert len({unit["pr"] for unit in units}) == 3
