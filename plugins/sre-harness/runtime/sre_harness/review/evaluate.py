@@ -48,7 +48,7 @@ timer = time.monotonic  # tests may replace it
 
 
 def judge_instructions():
-    text = JUDGE_AGENT.read_text(encoding="utf-8")
+    text = paths.read_bundled(JUDGE_AGENT)
     if text.startswith("---\n"):
         text = text.split("\n---\n", 1)[1]
     return f"{JUDGE_TASK}\n\n{text.strip()}"
