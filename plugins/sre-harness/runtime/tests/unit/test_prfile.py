@@ -271,14 +271,14 @@ def test_a_refusal_lists_a_few_problems_without_walking_them_all(tmp_path):
     assert str(refused.value).count("pull_requests/0/files/") == prfile.MAX_PROBLEMS
 
 
-def test_duplicate_ids_are_found_in_one_pass(tmp_path):
-    import time
-
-    comments = [{"id": n // 2, "body": "c"} for n in range(60000)]
-    started = time.monotonic()
-    with pytest.raises(InputError):
-        transport(tmp_path, minimal(comments=comments))
-    assert time.monotonic() - started < 5
+def test_a_duplicate_id_is_reported_by_its_position_even_in_a_long_list():
+    comments = [{"id": n, "body": "c"} for n in range(400000)]
+    pull = {"number": 1, "comments": [*comments, {"id": 7, "body": "again"}]}
+    with pytest.raises(InputError) as refused:
+        prfile._check_ids(pull)
+    assert "comment number 400001 uses an id an earlier comment has" in str(refused.value)
+    assert prfile._twice(range(400000)) is None
+    assert prfile._twice([3, "3"]) == 2  # 3 and "3" would be one node id
 
 
 @pytest.mark.parametrize(

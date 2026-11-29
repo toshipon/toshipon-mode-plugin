@@ -158,11 +158,12 @@ def test_locating_many_shapes_stays_linear():
 
     from sre_harness import privacy
 
-    text = ("AKIA" + "Q7W8E9R0T1Y2U3I4" + "\n") * 60000
+    # Long enough that counting the lines again for every match would take minutes.
+    text = ("AKIA" + "Q7W8E9R0T1Y2U3I4" + "\n") * 200000
     started = time.monotonic()
     found = privacy.secret_lines(text)
-    assert time.monotonic() - started < 5
-    assert len(found) == 60000 and found[-1] == ("aws_access_key", 60000)
+    assert time.monotonic() - started < 30
+    assert len(found) == 200000 and found[-1] == ("aws_access_key", 200000)
 
 
 def test_the_same_checks_run_before_a_request_is_written(run, answers):
