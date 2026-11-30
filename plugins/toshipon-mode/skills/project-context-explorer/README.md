@@ -75,7 +75,7 @@ python3 plugins/toshipon-mode/skills/project-context-explorer/examples/synthetic
 | 仕込んだ unsupported claim の検出 | 4 件中 4 件 | `claims.json` の手作業のラベルと `claims check` の判定を比べた |
 | 正しい主張の誤った拒否 | 6 件中 0 件 | 同上 |
 | 探索が返す量 | 2000 entity の索引でも 5 件、6000 文字未満 | `tests/test_retrieval.py` |
-| テスト | 97 件が通過（`python3 -m unittest discover -s tests`） | 合成データ |
+| テスト | 106 件が通過（`python3 -m unittest discover -s tests`） | 合成データ |
 | HTML の描画 | payload は実行されず、構成図と詳細が出る | headless Chrome（`--dump-dom` と screenshot）で 1 度だけ手で確かめた。CI では動かしていない |
 | 理解にかかる時間（TTU） | 未測定 | — |
 | 実際の agent が書く主張の unsupported claim rate | 未測定 | — |
@@ -103,7 +103,8 @@ python3 -m unittest discover -s tests -v
 
 - 索引は自動では作られません。entity を選んで書くのは agent で、索引の質がそのまま探索の質になります。
 - 問いと entity の照合は、語と日本語の 2 文字の重なりを数えるだけです。言い換えや同義語は拾いません。
-- git 以外の出典（PR、文書）が古くなったかどうかは検査しません。
+- git 以外の出典（PR、文書）が古くなったかどうかは検査しません。`index import-registry` で取り込んだ決定のうち、台帳の evidence が run の文書の節を指すものは、この扱い（`not_checked`）になります。文書の path と行に写して HEAD と比べることはしていません。
+- 出典を読む commit は HEAD です。HEAD が commit を指さない repository（HEAD が存在しない branch を指す bare の mirror など）では、`--at-revision <commit sha>` を渡します。sha だけを受け取り、branch 名は受け取りません。
 - 行の指定がある出典は、上に行が挿入されるだけでも `stale_reference` になります。
 - `packet --mode` は packet に mode の名前を載せるだけで、中身は変えません。mode ごとの進め方は SKILL.md の手順が決めます。
 - 指示の形をした文の検出は目印で、検出できない書き方があります。

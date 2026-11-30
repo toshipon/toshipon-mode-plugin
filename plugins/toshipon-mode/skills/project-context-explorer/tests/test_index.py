@@ -322,7 +322,9 @@ class ReviewFindings(ExplorerCase):
             "source": {"locator": "git:infra/queue.tf#L5", "revision": self.base},
         }
         self.ok("index", "add", "--file", self.write("e.json", [entity, untouched]))
-        self.assertEqual(self.ok("check"), {"findings": [], "head": self.base, "not_checked": 0})
+        self.assertEqual(
+            self.ok("check"), {"by_kind": {}, "findings": [], "head": self.base, "not_checked": 0}
+        )
         self.change()
         checked = self.ok("check")
         self.assertEqual(

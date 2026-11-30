@@ -30,12 +30,23 @@ def git(root, *args):
         "GIT_OPTIONAL_LOCKS": "0",
         "GIT_TERMINAL_PROMPT": "0",
         "GIT_NO_LAZY_FETCH": "1",
+        "GIT_LITERAL_PATHSPECS": "1",  # a path names one file; `*`, `?`, `[` and `:(` are not magic
         "LC_ALL": "C",
     }
     for configured_program in ("GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS", "GIT_PAGER"):
         env.pop(configured_program, None)
     done = subprocess.run(
-        ["git", "-C", str(root), "--no-pager", "-c", "protocol.allow=never", *args],
+        [
+            "git",
+            "-C",
+            str(root),
+            "--no-pager",
+            "-c",
+            "protocol.allow=never",
+            "-c",
+            "core.quotepath=false",  # a non-ASCII path is printed as written, not octal-quoted
+            *args,
+        ],
         capture_output=True,
         env=env,
         check=False,
@@ -76,7 +87,11 @@ def resolve(root, revision):
 def head(root):
     out = git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     if not out:
-        raise Refusal(f"not a git repository with a commit: {root}")
+        raise Refusal(
+            f"HEAD does not resolve to a commit in {root} (not a git repository, no commit yet,"
+            " or a mirror whose HEAD names a branch it does not have); pass --at-revision <commit"
+            " sha> to read at that commit"
+        )
     return out.strip()
 
 

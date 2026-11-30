@@ -36,6 +36,8 @@ git の出典は、照合のたびに repository から読む（`git show <revis
 | `conflict` | 出典どうしが食い違う | 食い違うそれぞれの出典からの引用（2 つ以上）、`uncertainty` |
 | `unknown` | 探したが見つからなかった | `searched`（どこを探したか） |
 
+`claims check --file` と `packet --claims` に渡すファイルは、主張の配列か、`{"claims": [<主張>, ...]}` である。後者では `claims` 以外の項目（メモなど）を読まない。
+
 引用は 6〜600 文字である。照合（`claims check`）は、引用が出典のその revision に、空白の違いを除いてそのまま現れるかを見る。行の指定があれば、その行の範囲だけを見る。出典が読めない、行が範囲の外、引用が無い、のどれかがあると、その主張は unsupported になる。unsupported claim rate は、unknown を除いた主張のうち unsupported の割合である。
 
 照合が確かめるのは引用の実在で、主張の文が引用から正しく導かれているかは確かめない。inferred の推論が妥当かどうかも確かめない。
@@ -78,6 +80,8 @@ git の出典は、照合のたびに repository から読む（`git show <revis
 
 ## Check の結果
 
+結果は `head`（読んだ commit）、`by_kind`（種類ごとの件数）、`findings`、`not_checked` を持つ。読む commit は HEAD で、`--at-revision <commit sha>` を渡すとその commit になる。HEAD が commit を指さない repository では、これを渡さないと止まる。
+
 | kind | 意味 |
 |---|---|
 | `stale_reference` | 索引に記録した hash と、今の HEAD での該当行の hash が違う |
@@ -88,7 +92,7 @@ git の出典は、照合のたびに repository から読む（`git show <revis
 | `no_source` | 出典の locator が無い |
 | `source_unavailable` | その分類の資料に、このセッションから届かない |
 
-git の出典は、hash があれば hash と、revision だけなら当時の該当行と、今の HEAD の該当行を比べる。git 以外の出典（PR、文書）が古くなったかどうかは、取得し直さないと分からないので検査しない。記録された revision が repository に無い出典も比べられない。これらの件数は `not_checked` に出る。
+git の出典は、hash があれば hash と、revision だけなら当時の該当行と、今の HEAD の該当行を比べる。git 以外の出典（PR、文書）が古くなったかどうかは、取得し直さないと分からないので検査しない。記録された revision が repository に無い出典も比べられない。これらの件数は `not_checked` に出る。`index import-registry` が台帳の evidence（`DOC-0001#S2`）から作る `doc:spec-document:DOC-0001/S2` も、ここに数えられる。
 
 ## Exploration と context packet
 

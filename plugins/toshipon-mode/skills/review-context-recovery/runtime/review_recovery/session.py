@@ -32,6 +32,7 @@ ASSESSMENTS = ("correct", "partial", "misconception")
 EXPLANATION_TEXTS = ("concern", "failure_scenario", "blast_radius", "proposed_fix")
 MAX_DIFF_LINES = 200
 MAX_RECAP = 200
+MAX_PATH = 400
 # Set by the improvement harness for scheduled runs and for the child processes it starts.
 _NOT_A_PERSON = ("AI_HARNESS_AUTOMATED", "AI_HARNESS_ACTIVE")
 
@@ -46,20 +47,73 @@ def _login(comment):
     return login if isinstance(login, str) and _LOGIN.match(login) else "unknown"
 
 
+# A path the session may put into a single-quoted shell argument (`git show '<sha>:<path>'`)
+# cannot hold a quote, and one that would expand or escape under any quoting is not passed on.
+_SHELL_ACTIVE = frozenset("'\"`$\\")
+
+
 def _path(comment):
-    """The file a comment is on, when it is a repository path that reads as a path."""
+    """The file a comment is on, when it can be read from the repository: relative, no `..`,
+    no hidden characters, nothing git reads as an option, nothing a shell would expand.
+    `_present` decides how it is shown."""
     path = comment.get("path")
+    if not isinstance(path, str) or len(path) > MAX_PATH or _SHELL_ACTIVE & set(path):
+        return None
     try:
-        return gitread.checked_path(path) if plain_path(path) else None
+        return gitread.checked_path(path)
     except Refusal:
         return None
 
 
+def _shown_path(path):
+    """A path that reads as a path is shown as it is. Any other (Japanese, spaces, a sentence)
+    is shown only inside an envelope, as `path_untrusted`."""
+    if path is None or plain_path(path):
+        return {"path": path}
+    return {"path": None, "path_untrusted": envelope("comment path", path)}
+
+
+def _from_threads(threads):
+    """Review comments from the platform-neutral form: each thread names its file and line
+    once and lists its comments, root first. Replies are tied to the root here, and the order
+    the comments are listed in is the order they are shown in."""
+    comments, seen = [], set()
+    for thread in threads if isinstance(threads, list) else [None]:
+        listed = thread.get("comments") if isinstance(thread, dict) else None
+        if (
+            not isinstance(thread, dict)
+            or not isinstance(listed, list)
+            or not listed
+            or not all(isinstance(comment, dict) for comment in listed)
+        ):
+            raise Refusal("every thread needs a non-empty list of comments, root first")
+        where = {key: thread[key] for key in ("path", "line") if key in thread}
+        for comment in listed:
+            name = comment.get("id")
+            if isinstance(name, int) and name in seen:
+                raise Refusal(
+                    f"comment id {name} is used more than once; ids must be unique in the PR"
+                )
+            seen.add(name)
+            reply_to = None if comment is listed[0] else listed[0].get("id")
+            position = len(comments) + 1
+            comments.append({**comment, **where, "in_reply_to_id": reply_to, "position": position})
+    return comments
+
+
 def parse_threads(raw, only=None):
-    """Threads from review comments as GitHub's REST API returns them
-    (`gh api repos/{owner}/{repo}/pulls/{n}/comments`), or from {"comments": [...]}.
-    A thread is a root comment and its replies, in the order they were written."""
-    comments = raw.get("comments") if isinstance(raw, dict) else raw
+    """Threads from one of two inputs. A thread is a root comment and its replies, in the
+    order they were written.
+
+    - Review comments as GitHub's REST API returns them
+      (`gh api repos/{owner}/{repo}/pulls/{n}/comments`), or {"comments": [...]} of the same.
+    - {"threads": [{"path", "line", "comments": [{"id", "author", "body", "created_at"}]}]}:
+      what any other review platform's export is turned into (README, 「GitHub 以外の基盤」).
+    """
+    if isinstance(raw, dict) and "threads" in raw:
+        comments = _from_threads(raw["threads"])
+    else:
+        comments = raw.get("comments") if isinstance(raw, dict) else raw
     if isinstance(comments, list) and comments and all(isinstance(page, list) for page in comments):
         comments = [comment for page in comments for comment in page]  # gh api --paginate --slurp
     if not isinstance(comments, list) or not comments:
@@ -81,8 +135,12 @@ def parse_threads(raw, only=None):
             "created_at": str(comment.get("created_at", "")),
             "in_reply_to": reply_to if isinstance(reply_to, int) else None,
         }
+    # GitHub's list is ordered by time; the neutral form by the position it was written at.
+    position = {c["id"]: c.get("position", 0) for c in comments}
     threads = {}
-    for comment in sorted(parsed.values(), key=lambda c: (c["created_at"], c["id"])):
+    for comment in sorted(
+        parsed.values(), key=lambda c: (position[c["id"]], c["created_at"], c["id"])
+    ):
         root = comment
         seen = set()
         while root["in_reply_to"] in parsed and root["id"] not in seen:
@@ -237,7 +295,7 @@ class Session:
                     "locator": locator,
                     "revision": state["head"],
                     "author": comment["author"],
-                    "path": comment["path"],
+                    **_shown_path(comment["path"]),
                     "line": comment["line"],
                     "body": envelope(f"{locator}@{state['head'][:12]}", body),
                 }
@@ -250,9 +308,8 @@ class Session:
                 diff = None
             if diff:
                 lines = diff.splitlines()
-                presented["diff"] = envelope(
-                    f"git diff {root['path']}", "\n".join(lines[:MAX_DIFF_LINES])
-                )
+                label = root["path"] if plain_path(root["path"]) else "the comment path"
+                presented["diff"] = envelope(f"git diff {label}", "\n".join(lines[:MAX_DIFF_LINES]))
                 presented["diff_truncated"] = len(lines) > MAX_DIFF_LINES
         return presented
 
