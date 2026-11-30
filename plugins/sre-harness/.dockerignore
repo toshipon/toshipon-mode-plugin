@@ -7,5 +7,6 @@
 !runtime/container_state.py
 !runtime/schemas/
 !runtime/sre_harness/
+!agents/
 **/__pycache__
 **/*.pyc

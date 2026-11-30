@@ -1,5 +1,7 @@
 import json
 
+import pytest
+
 from sre_harness import cli
 
 
@@ -31,3 +33,17 @@ def test_the_review_group_has_collect_and_normalize(capsys):
     assert cli.main(["review", "collect", "--help"]) == 0
     assert "--auth-env" in capsys.readouterr().out
     assert cli.main(["review", "normalize", "--help"]) == 0
+
+
+def test_a_missing_agent_file_is_an_input_error_that_names_it(tmp_path, monkeypatch):
+    from sre_harness.errors import InputError
+    from sre_harness.review import evaluate
+    from sre_harness.spec import audit
+
+    monkeypatch.setattr(audit, "AGENT", tmp_path / "agents" / "spec-auditor.md")
+    monkeypatch.setattr(evaluate, "JUDGE_AGENT", tmp_path / "agents" / "review-eval-judge.md")
+    for read in (audit.instructions, evaluate.judge_instructions):
+        with pytest.raises(InputError) as refused:
+            read()
+        assert refused.value.exit_code == 2
+        assert "agents" in str(refused.value) and "installation" in str(refused.value)

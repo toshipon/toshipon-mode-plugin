@@ -117,3 +117,16 @@ def write_private(path, text):
         Path(temporary).unlink(missing_ok=True)
         raise
     return path
+
+
+def read_bundled(path):
+    """The text of a file the plugin ships next to the runtime (`agents/*.md`). When it is not
+    there the installation is incomplete (an image or a copy without `agents/`): exit 2 with
+    the path, not a traceback."""
+    try:
+        return Path(path).read_text(encoding="utf-8")
+    except OSError as error:
+        raise InputError(
+            f"cannot read {path} ({error.strerror}): the installation is incomplete. The "
+            "harness ships this file under agents/, next to runtime/."
+        ) from None

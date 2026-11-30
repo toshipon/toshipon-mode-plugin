@@ -95,7 +95,7 @@ Answer again, keeping every severe concern in `findings` with checkable evidence
 
 
 def instructions(problems=()):
-    text = AGENT.read_text(encoding="utf-8")
+    text = paths.read_bundled(AGENT)
     if text.startswith("---\n"):
         text = text.split("\n---\n", 1)[1]
     value = f"{TASK}\n\n{text.strip()}"

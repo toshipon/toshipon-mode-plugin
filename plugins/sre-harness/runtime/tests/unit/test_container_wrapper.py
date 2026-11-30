@@ -28,6 +28,8 @@ with open(os.environ["FAKE_DOCKER_LOG"], "a") as log:
     log.write(json.dumps(record) + "\\n")
 command = argv[:2]
 if command == ["image", "inspect"]:
+    if "--format" in argv:
+        print(os.environ.get("FAKE_IMAGE_RUNTIME", ""))
     sys.exit(int(os.environ.get("FAKE_IMAGE_EXIT", "0")))
 if command[:1] == ["version"]:
     sys.exit(int(os.environ.get("FAKE_VERSION_EXIT", "0")))
@@ -151,24 +153,245 @@ def test_a_host_path_for_the_state_is_refused_before_docker_runs(docker, volume)
 @pytest.mark.parametrize(
     "argv",
     [
-        ["review", "collect", "--repo", "example-org/demo"],
-        ["spec", "analyze"],
-        ["iac", "validate"],
         ["runs"],
         ["runs", "show"],
         ["nonsense"],
     ],
 )
-def test_groups_outside_knowledge_and_runs_list_are_refused_without_docker(docker, argv):
+def test_unknown_commands_are_refused_without_docker(docker, argv):
     result, calls = docker(argv)
     assert result.returncode == 2
     assert result.stdout == b""
     assert calls == []
 
 
-def test_a_network_group_points_at_the_host_launcher(docker):
-    result, _ = docker(["review", "collect"])
-    assert b"scripts/sre-harness" in result.stderr
+# The stages that need no network run in the container; the ones that would send do not.
+
+OFFLINE = [
+    ["review", "collect", "--repo", "example-org/demo", "--fixture", "fx"],
+    ["review", "normalize", "--run", "run-x"],
+    ["review", "analyze", "--run", "run-x", "--backend", "stub"],
+    ["review", "evaluate", "--run", "run-x", "--split", "split.json", "--backend=stub"],
+    ["spec", "ingest", "--manifest", "manifest.json"],
+    ["spec", "extract", "--run", "run-x", "--backend", "stub"],
+    ["spec", "audit", "--run", "run-x", "--backend", "stub"],
+    ["spec", "report", "--run", "run-x"],
+    ["iac", "validate", "--plan", "plan.json"],
+]
+
+
+@pytest.mark.parametrize("argv", OFFLINE, ids=[" ".join(argv[:2]) for argv in OFFLINE])
+def test_stages_that_send_nothing_run_in_the_container(docker, argv):
+    result, calls = docker(argv)
+    assert result.returncode == 0, result.stderr
+    found = run_call(calls)
+    assert options(found, "--network") == ["none"]
+    assert found[found.index(IMAGE) + 1 :] == argv
+
+
+SENDING = [
+    (["review", "collect", "--repo", "example-org/demo", "--auth-env", "TOKEN"], b"--auth-env"),
+    (["spec", "analyze", "--run", "run-x", "--auth-env=TOKEN"], b"--auth-env"),
+    (["review", "analyze", "--run", "run-x", "--backend", "claude"], b"--backend claude"),
+    (["spec", "audit", "--run", "run-x", "--backend=claude"], b"--backend claude"),
+    (["spec", "extract", "--run", "run-x", "--backen", "claude"], b"--backend claude"),
+    (["review", "collect", "--repo", "example-org/demo", "--auth-e", "TOKEN"], b"--auth-env"),
+]
+
+
+@pytest.mark.parametrize(
+    ("argv", "named"), SENDING, ids=[" ".join(a[0][:2] + a[0][-2:]) for a in SENDING]
+)
+def test_a_stage_that_would_reach_github_or_a_model_is_refused_without_docker(docker, argv, named):
+    result, calls = docker(argv)
+    assert result.returncode == 2 and calls == [] and result.stdout == b""
+    assert named in result.stderr and b"scripts/sre-harness" in result.stderr
+
+
+@pytest.mark.parametrize("stage", ["approve", "reject", "retire"])
+def test_approval_stays_on_the_host(docker, stage):
+    """The registry is written by a person on the host. A container that wrote one into the
+    volume would have it replaced by the next `volume import` of the host's."""
+    result, calls = docker(["review", stage, "--reviewer", "erin", "--reason", "ok"])
+    assert result.returncode == 2 and calls == [] and result.stdout == b""
+    assert b"registry" in result.stderr and b"scripts/sre-harness" in result.stderr
+
+
+def test_an_option_that_only_looks_like_a_sending_one_is_not_refused(docker):
+    for argv in (
+        ["review", "analyze", "--run", "run-x", "--backend", "stub", "--model", "claude"],
+        ["review", "reject", "--help"],
+        ["spec", "extract", "--run", "run-x", "--backend", "stub", "--", "--auth-env"],
+        ["review", "analyze", "--run", "run-x", "--backend", "stub", "--auth-mode", "api-key"],
+    ):
+        result, calls = docker(argv)
+        if argv[1] == "reject":
+            continue  # refused for another reason (approval), not as a sending option
+        assert result.returncode == 0 and run_call(calls), argv
+
+
+# The image and the plugin it was built from --------------------------------------------------
+
+
+def runtime_hash(docker):
+    """The hash `image build` stamps on the image for the plugin as it is now."""
+    _, calls = docker(["image", "build"])
+    (argv,) = [call["argv"] for call in calls if call["argv"][:1] == ["build"]]
+    (value,) = [
+        v for v in options(argv, "--build-arg") if v.startswith("SRE_HARNESS_RUNTIME_SHA256=")
+    ]
+    return value.split("=", 1)[1]
+
+
+def test_image_build_stamps_the_hash_of_the_files_it_copies(docker):
+    stamped = runtime_hash(docker)
+    assert len(stamped) == 64 and set(stamped) <= set("0123456789abcdef")
+    assert runtime_hash(docker) == stamped  # the same files, the same hash
+
+
+def test_the_hash_follows_the_runtime_files(tmp_path):
+    import shutil
+
+    copy = tmp_path / "plugin"
+    ignore = shutil.ignore_patterns("__pycache__", "tests", "examples", ".pytest_cache", "*.pyc")
+    shutil.copytree(PLUGIN, copy, ignore=ignore)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "docker"
+    fake.write_text(FAKE_DOCKER.format(python=sys.executable))
+    fake.chmod(0o755)
+
+    def stamped():
+        log = tmp_path / "docker.log"
+        log.write_text("")
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "FAKE_DOCKER_LOG": str(log)}
+        wrapper = copy / "scripts" / "sre-harness-container"
+        done = subprocess.run([str(wrapper), "image", "build"], env=env, capture_output=True)
+        assert done.returncode == 0, done.stderr
+        argv = json.loads(log.read_text().splitlines()[-1])["argv"]
+        return [v for v in options(argv, "--build-arg") if "RUNTIME_SHA256" in v][0]
+
+    before = stamped()
+    (copy / "README.md").write_text("not part of the image")
+    assert stamped() == before
+    target = copy / "runtime" / "sre_harness" / "errors.py"
+    target.write_text(target.read_text() + "\n# changed\n")
+    assert stamped() != before
+
+
+def test_an_image_built_from_other_files_is_announced_and_still_used(docker):
+    result, calls = docker(SEARCH, FAKE_IMAGE_RUNTIME="0" * 64)
+    assert result.returncode == 0 and result.stdout.decode() == ANSWER
+    assert b"was built from other runtime files" in result.stderr
+    assert b"image build" in result.stderr
+    assert run_call(calls)
+
+
+def test_an_image_built_from_these_files_says_nothing(docker):
+    current = runtime_hash(docker)
+    result, _ = docker(SEARCH, FAKE_IMAGE_RUNTIME=current)
+    assert result.returncode == 0
+    assert b"runtime files" not in result.stderr
+
+
+def test_an_image_without_the_stamp_is_announced(docker):
+    result, _ = docker(SEARCH, FAKE_IMAGE_RUNTIME="")
+    assert result.returncode == 0
+    assert b"carries no hash of its runtime files" in result.stderr
+
+
+def test_a_host_path_the_container_cannot_see_is_pointed_out(docker, tmp_path):
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    task = outside / "task.json"
+    task.write_text("{}")
+    result, calls = docker(["knowledge", "context", "--task-file", str(task)])
+    assert run_call(calls)  # the container still runs and gives its own error
+    assert str(task).encode() in result.stderr and b"SRE_HARNESS_RO_MOUNTS" in result.stderr
+    result, _ = docker(
+        ["knowledge", "context", "--task-file", str(task)], SRE_HARNESS_RO_MOUNTS=str(outside)
+    )
+    assert b"does not see" not in result.stderr
+
+
+def test_an_absolute_path_into_the_working_directory_is_not_where_the_container_has_it(docker):
+    """The working directory is mounted at /work, not at its own path."""
+    inside = docker.work / "sub" / "task.json"
+    inside.parent.mkdir()
+    inside.write_text("{}")
+    result, _ = docker(["knowledge", "context", "--task-file", str(inside)])
+    assert b"does not see" in result.stderr and b"sub/task.json" in result.stderr
+    assert b"/work/sub/task.json" in result.stderr
+    result, _ = docker(["knowledge", "context", "--task-file", "sub/task.json"])
+    assert b"does not see" not in result.stderr
+    result, _ = docker(
+        ["knowledge", "context", "--task-file", str(inside)],
+        SRE_HARNESS_RO_MOUNTS=str(docker.work),
+    )
+    assert b"does not see" not in result.stderr
+
+
+def test_a_hash_that_cannot_be_computed_is_a_note_and_the_command_still_runs(tmp_path):
+    """Without `agents/` (a partial copy) `find` fails: the run goes on, with exit code and
+    stdout untouched; `image build` stops instead of stamping an empty hash."""
+    import shutil
+
+    copy = tmp_path / "plugin"
+    ignore = shutil.ignore_patterns("__pycache__", "tests", "examples", ".pytest_cache", "agents")
+    shutil.copytree(PLUGIN, copy, ignore=ignore)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "docker"
+    fake.write_text(FAKE_DOCKER.format(python=sys.executable))
+    fake.chmod(0o755)
+    log = tmp_path / "docker.log"
+    log.write_text("")
+    env = {
+        "PATH": f"{bin_dir}:/usr/bin:/bin",
+        "FAKE_DOCKER_LOG": str(log),
+        "FAKE_RUN_STDOUT": ANSWER,
+        "FAKE_IMAGE_RUNTIME": "0" * 64,
+    }
+    wrapper = str(copy / "scripts" / "sre-harness-container")
+    done = subprocess.run([wrapper, *SEARCH], env=env, cwd=tmp_path, capture_output=True)
+    assert done.returncode == 0 and done.stdout.decode() == ANSWER, done.stderr
+    assert b"could not compute the hash" in done.stderr
+    built = subprocess.run([wrapper, "image", "build"], env=env, cwd=tmp_path, capture_output=True)
+    assert built.returncode == 2 and b"hash" in built.stderr
+    assert not [line for line in log.read_text().splitlines() if '"build"' in line]
+
+
+def test_files_the_image_does_not_take_do_not_change_the_hash(tmp_path):
+    import shutil
+
+    copy = tmp_path / "plugin"
+    ignore = shutil.ignore_patterns("__pycache__", "tests", "examples", ".pytest_cache", "*.pyc")
+    shutil.copytree(PLUGIN, copy, ignore=ignore)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    fake = bin_dir / "docker"
+    fake.write_text(FAKE_DOCKER.format(python=sys.executable))
+    fake.chmod(0o755)
+
+    def stamped():
+        log = tmp_path / "docker.log"
+        log.write_text("")
+        env = {"PATH": f"{bin_dir}:/usr/bin:/bin", "FAKE_DOCKER_LOG": str(log)}
+        wrapper = copy / "scripts" / "sre-harness-container"
+        done = subprocess.run([str(wrapper), "image", "build"], env=env, capture_output=True)
+        assert done.returncode == 0, done.stderr
+        argv = json.loads(log.read_text().splitlines()[-1])["argv"]
+        return [v for v in options(argv, "--build-arg") if "RUNTIME_SHA256" in v][0]
+
+    before = stamped()
+    (copy / "runtime" / "sre_harness" / ".DS_Store").write_bytes(b"finder")
+    cache = copy / "runtime" / "sre_harness" / "__pycache__"
+    cache.mkdir()
+    (cache / "errors.cpython-313.pyc").write_bytes(b"cache")
+    assert stamped() == before
+    ignored = copy / ".dockerignore"
+    ignored.write_text(ignored.read_text() + "!runtime/tests/\n")
+    assert stamped() != before  # what the build context lets in is part of the image
 
 
 def test_runs_list_runs(docker):
@@ -309,7 +532,7 @@ def test_image_build_tags_the_plugin_version_and_keeps_stdout_empty(docker):
     (argv,) = [call["argv"] for call in calls]
     assert argv[0] == "build"
     assert options(argv, "--tag") == [IMAGE]
-    assert options(argv, "--build-arg") == [f"SRE_HARNESS_VERSION={VERSION}"]
+    assert options(argv, "--build-arg")[0] == f"SRE_HARNESS_VERSION={VERSION}"
     assert options(argv, "--file") == [str(PLUGIN / "container" / "Dockerfile")]
     assert argv[-1] == str(PLUGIN)
     assert result.stdout == b""
