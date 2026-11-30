@@ -203,6 +203,16 @@ def _held_elsewhere(items, held):
     return found
 
 
+def _by_status(accepted, held):
+    """{kind: {status: count}} of the records this update indexed, in name order."""
+    found = {}
+    for record in accepted:
+        if record["id"] not in held:
+            counts = found.setdefault(record["kind"], {})
+            counts[record["status"]] = counts.get(record["status"], 0) + 1
+    return {kind: dict(sorted(counts.items())) for kind, counts in sorted(found.items())}
+
+
 def report(prepared, summary, dry_run):
     """The update's answer, from what was prepared and what the store did (or would do)."""
     batch, accepted = prepared.batch, prepared.accepted
@@ -230,6 +240,7 @@ def report(prepared, summary, dry_run):
             "rejected": len(rejected),
             "duplicates": len(found),
         },
+        "indexed_by_status": _by_status(accepted, held),
         "tombstoned": summary["tombstoned"],
         "rejected": rejected,
         "duplicates": found,

@@ -244,6 +244,10 @@ def generate(run_dir, session, include_untrusted=False, split=None):
 
     made, rejected, failed, call_ids = [], [], [], []
     fields = ("id", "target", "problem", "rationale", "fix_summary", "applies_when", "exceptions")
+    # Every answer is asked for before any candidate is saved: a call that stops the stage (a
+    # refusal at the boundary, a `file` answer still owed) leaves the run without candidates,
+    # so the same command can run again.
+    answered = []
     for lesson, basis_id, target in chosen:
         data = {
             "repository": collect["repo"],
@@ -258,7 +262,9 @@ def generate(run_dir, session, include_untrusted=False, split=None):
         except QualityGateError as error:
             failed.append({"lesson_id": lesson["id"], "reasons": [str(error)[:300]]})
             continue
-        call_ids.append(session.last_call_id)
+        answered.append((lesson, basis_id, target, output, session.last_call_id))
+    for lesson, basis_id, target, output, call_id in answered:
+        call_ids.append(call_id)
         draft = output["candidate"]
         problems = _draft_problems(draft)
         text = candidates.render(draft["title"], draft["body"], draft.get("check"))
@@ -268,7 +274,7 @@ def generate(run_dir, session, include_untrusted=False, split=None):
             rejected.append(
                 {
                     "lesson_id": lesson["id"],
-                    "call_id": session.last_call_id,
+                    "call_id": call_id,
                     "reasons": problems,
                     "draft": draft,
                 }
@@ -315,7 +321,7 @@ def generate(run_dir, session, include_untrusted=False, split=None):
                     "content_sha256": digest,
                 }
             ],
-            "generated_by": {"backend": session.backend, "call_id": session.last_call_id},
+            "generated_by": {"backend": session.backend, "call_id": call_id},
         }
         if "check" in draft:
             record["check"] = draft["check"]

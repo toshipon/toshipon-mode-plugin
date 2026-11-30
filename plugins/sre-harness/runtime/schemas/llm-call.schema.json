@@ -25,8 +25,12 @@
     "run_id": { "$ref": "urn:sre-harness:common#/$defs/run_id" },
     "created_at": { "$ref": "urn:sre-harness:common#/$defs/timestamp" },
     "stage": { "enum": ["analyze", "classify", "generate", "evaluate", "extract", "audit"] },
-    "backend": { "enum": ["claude", "stub"] },
+    "backend": { "enum": ["claude", "stub", "file"] },
     "auth_mode": { "enum": ["api-key", "subscription"] },
+    "answer_sha256": {
+      "description": "backend file: the hash of the answer file the calling session wrote.",
+      "$ref": "urn:sre-harness:common#/$defs/sha256"
+    },
     "model": { "type": "string", "minLength": 1, "maxLength": 64 },
     "status": {
       "description": "pending: reserved before the process started and never settled (the harness stopped); it is charged at its cap.",

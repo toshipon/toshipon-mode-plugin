@@ -31,7 +31,7 @@
       "additionalProperties": false,
       "required": ["kind"],
       "properties": {
-        "kind": { "enum": ["github", "fixture"] },
+        "kind": { "enum": ["github", "fixture", "pr-file"] },
         "auth_env": { "type": "string", "pattern": "^[A-Z_][A-Z0-9_]{0,127}$" },
         "host": { "type": "string", "minLength": 1 }
       }

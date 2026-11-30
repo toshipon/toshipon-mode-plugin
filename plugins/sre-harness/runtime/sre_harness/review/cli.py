@@ -9,6 +9,7 @@ from pathlib import Path
 from .. import guard, llm, paths, privacy, records
 from ..errors import EXIT_OK, EXIT_QUALITY, BoundaryError, InputError
 from ..github.fixture import FixtureTransport
+from ..github.prfile import SOURCE_KIND, PrFileTransport
 from ..github.rest import GhTransport, Limiter
 from ..knowledge import block as knowledge_block
 from ..knowledge import config as knowledge_config
@@ -45,7 +46,12 @@ def _checked_period(args):
 
 def _collect(args, env, out):
     _checked_period(args)
-    if args.fixture is not None:
+    if args.pr_file is not None:
+        if args.host is not None:
+            raise InputError("--host is GitHub's; --pr-file names no server.")
+        transport = PrFileTransport(Path(args.pr_file), args.repo)
+        source = {"kind": SOURCE_KIND}
+    elif args.fixture is not None:
         transport = FixtureTransport(Path(args.fixture))
         source = {"kind": "fixture"}
     else:
@@ -103,6 +109,7 @@ def _session(args, run_dir, env, rules=False):
         timeout=args.timeout,
         model=args.model,
         env=env,
+        answers=args.answers,
     )
     if args.backend == "claude":
         extra = " and existing rule files" if rules else ""
@@ -128,9 +135,35 @@ def _analyze(args, env, out):
 def _classify(args, env, out):
     run_dir = paths.open_run(paths.state_root(env), args.run)
     session = _session(args, run_dir, env, rules=True)
-    summary = classify_stage.classify(run_dir, Path(args.existing_rules), session)
+    summary = classify_stage.classify(
+        run_dir, Path(args.existing_rules), session, args.skip_rules_over_limit
+    )
+    left_out = summary.get("rule_files_over_limit")
+    if left_out:
+        print(
+            f"note: {len(left_out)} rule file(s) were left out for a size limit; no conflict "
+            "with them was looked for (rule_files_over_limit in the summary).",
+            file=sys.stderr,
+        )
     print(json.dumps(summary, indent=2), file=out)
     return EXIT_OK
+
+
+def _evaluation_forecast(run_dir, split):
+    """What `review evaluate` will count on this split: the evaluation PRs that have a hunk,
+    against the smallest number it gives metrics for. Said here, before analyze and generate
+    are paid for."""
+    units, _, _ = evaluate_stage.build_units(run_dir, split)
+    with_hunks = len({unit["pr"] for unit in units})
+    minimum = evaluate_stage.metrics.THRESHOLDS["min_prs"]
+    if with_hunks < minimum:
+        print(
+            f"note: {with_hunks} evaluation PR(s) with hunks, fewer than {minimum}: `review "
+            "evaluate` on this split will end unevaluable. Move --t1 earlier or collect a "
+            "longer period.",
+            file=sys.stderr,
+        )
+    return {"prs_with_hunks": with_hunks, "min_prs": minimum, "evaluable": with_hunks >= minimum}
 
 
 def _split(args, env, out):
@@ -148,6 +181,7 @@ def _split(args, env, out):
         "evaluation_prs": len(made["evaluation"]["prs"]),
         "dropped": made["generation"]["dropped"],
         "excluded": {key: len(value) for key, value in made["excluded"].items()},
+        "evaluation_forecast": _evaluation_forecast(run_dir, made),
     }
     print(json.dumps(summary, indent=2), file=out)
     return EXIT_OK
@@ -285,7 +319,14 @@ def _backend_options(parser):
         "--backend",
         required=True,
         choices=llm.BACKENDS,
-        help="claude sends PR text, comments and diffs to Anthropic; stub is fixed rules, no model",
+        help="claude sends PR text, comments and diffs to Anthropic; stub is fixed rules, no "
+        "model; file reads answers the calling session wrote (--answers) and sends nothing",
+    )
+    parser.add_argument(
+        "--answers",
+        help="required with file: directory the calling session writes answers to, one JSON "
+        "file per prompt (<prompt sha256>.json); a missing answer writes its request into "
+        "the run and stops with exit 1",
     )
     parser.add_argument("--auth-mode", choices=llm.AUTH_MODES, help="required with claude")
     parser.add_argument(
@@ -325,6 +366,11 @@ def register(groups):
     source = collect.add_mutually_exclusive_group(required=True)
     source.add_argument("--auth-env", help="name of the variable holding a read-only token")
     source.add_argument("--fixture", help="directory of synthetic responses; no network")
+    source.add_argument(
+        "--pr-file",
+        help="pull requests exported from any review platform, as one JSON file "
+        "(schemas/pr-input.schema.json); no network",
+    )
     collect.add_argument("--host", help="GitHub host, passed to gh as --hostname")
     collect.add_argument(
         "--max-wait",
@@ -347,6 +393,15 @@ def register(groups):
     _backend_options(classify)
     classify.add_argument(
         "--existing-rules", required=True, help="directory of Markdown rule files (read only)"
+    )
+    classify.add_argument(
+        "--skip-rules-over-limit",
+        action="store_true",
+        help=(
+            "leave out, and list, a rule file over "
+            f"{classify_stage.MAX_RULE_FILE_BYTES} bytes and the files that would take the "
+            f"total over {classify_stage.MAX_RULES_BYTES} bytes (default: stop with exit 2)"
+        ),
     )
     classify.set_defaults(handler=_timed("classify", _classify))
 

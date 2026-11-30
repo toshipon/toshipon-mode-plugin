@@ -37,7 +37,8 @@
     "backend": {
       "enum": [
         "claude",
-        "stub"
+        "stub",
+        "file"
       ]
     },
     "model": {
@@ -437,7 +438,8 @@
             {
               "enum": [
                 "claude",
-                "stub"
+                "stub",
+                "file"
               ]
             },
             {

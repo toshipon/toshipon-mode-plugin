@@ -111,6 +111,7 @@ def target_for(lesson, fixed):
 
 
 def _read(path):
+    """The file's bytes, or None when it is over the per-file cap (it is never cut)."""
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         handle = os.open(path, flags)
@@ -118,14 +119,13 @@ def _read(path):
         raise InputError(f"cannot read a rule file: {error.strerror}") from None
     with os.fdopen(handle, "rb") as stream:
         data = stream.read(MAX_RULE_FILE_BYTES + 1)
-    if len(data) > MAX_RULE_FILE_BYTES:
-        raise InputError(
-            f"a rule file is over {MAX_RULE_FILE_BYTES} bytes; stopped instead of cutting it."
-        )
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        raise InputError("a rule file is not UTF-8 text.") from None
+    return None if len(data) > MAX_RULE_FILE_BYTES else data
+
+
+SKIP_HINT = (
+    "Pass --skip-rules-over-limit to leave such files out (they are listed, and no conflict "
+    "with them is looked for), or pass a directory with fewer rules."
+)
 
 
 def _statements(name, text):
@@ -144,8 +144,11 @@ def _statements(name, text):
     return found
 
 
-def load_rules(directory):
-    """(statements, skipped symlinks) from the Markdown files under `directory`."""
+def load_rules(directory, skip_over_limit=False):
+    """(statements, skipped symlinks, files left out for a size limit) from the Markdown files
+    under `directory`, read in name order. A file is read whole or not at all. Without
+    `skip_over_limit`, a file over the per-file cap or the first file that takes the total
+    over its cap stops the stage; with it, that file is left out and listed."""
     root = Path(directory)
     if root.is_symlink():
         raise BoundaryError(
@@ -153,7 +156,13 @@ def load_rules(directory):
         )
     if not root.is_dir():
         raise InputError(f"--existing-rules is not a directory: {root}")
-    statements, skipped, files, total = [], [], 0, 0
+    statements, skipped, over, files, total = [], [], [], 0, 0
+
+    def leave_out(relative, reason, limit, message):
+        if not skip_over_limit:
+            raise InputError(f"{message} {SKIP_HINT}")
+        over.append({"file": relative, "reason": reason, "limit_bytes": limit})
+
     for current, directories, names in os.walk(root, followlinks=False):
         here = Path(current)
         for name in list(directories):
@@ -177,15 +186,32 @@ def load_rules(directory):
                 raise InputError(
                     f"--existing-rules holds more than {MAX_RULE_FILES} Markdown files."
                 )
-            text = _read(path)
-            total += len(text.encode("utf-8"))
-            if total > MAX_RULES_BYTES:
-                raise InputError(
-                    f"the rule files pass {MAX_RULES_BYTES} bytes in total; stopped instead of "
-                    "cutting them."
+            data = _read(path)
+            if data is None:
+                leave_out(
+                    relative,
+                    "file_over_limit",
+                    MAX_RULE_FILE_BYTES,
+                    f"the rule file {relative} is over {MAX_RULE_FILE_BYTES} bytes; stopped "
+                    "instead of cutting it.",
                 )
+                continue
+            try:
+                text = data.decode("utf-8")
+            except UnicodeDecodeError:
+                raise InputError(f"the rule file {relative} is not UTF-8 text.") from None
+            if total + len(data) > MAX_RULES_BYTES:
+                leave_out(
+                    relative,
+                    "total_over_limit",
+                    MAX_RULES_BYTES,
+                    f"the rule files pass {MAX_RULES_BYTES} bytes in total at {relative}; "
+                    "stopped instead of cutting them.",
+                )
+                continue
+            total += len(data)
             statements += _statements(relative, text)
-    return statements, sorted(skipped)
+    return statements, sorted(skipped), over
 
 
 # Stub -------------------------------------------------------------------------------------
@@ -254,12 +280,12 @@ def _lessons(run_dir):
     return lessons
 
 
-def classify(run_dir, rules_dir, session):
+def classify(run_dir, rules_dir, session, skip_over_limit=False):
     run_id, now = run_dir.name, records.iso()
     lessons = _lessons(run_dir)
     threads = records.read_jsonl(paths.child(run_dir, "threads-with-fix.jsonl"))
     fixed = {t["id"] for t in threads if (t.get("fix") or {}).get("status") == "found"}
-    statements, skipped = load_rules(rules_dir)
+    statements, skipped, over_limit = load_rules(rules_dir, skip_over_limit)
 
     def stamp(prefix, number, **fields):
         return {
@@ -341,6 +367,8 @@ def classify(run_dir, rules_dir, session):
         "rules": len(statements),
         "skipped_rule_files": skipped,
     }
+    if skip_over_limit:
+        summary["rule_files_over_limit"] = over_limit
     records.write_json(
         paths.child(run_dir, "classify.json"),
         {

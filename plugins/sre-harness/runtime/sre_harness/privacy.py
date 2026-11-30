@@ -73,6 +73,21 @@ def find_secrets(text):
     return [name for name, pattern in _SECRETS.items() if _has_secret(name, pattern, text)]
 
 
+def secret_lines(text):
+    """(shape name, 1-based line) of every secret shape in text, in a stable order. The line
+    is where the match starts; the matched text itself is never returned."""
+    found = []
+    for name, pattern in _SECRETS.items():
+        line, counted = 1, 0  # newlines are counted once, from the match before
+        for match in pattern.finditer(text):
+            if name == "url_credentials" and _PLACEHOLDER.fullmatch(match["password"]):
+                continue
+            line += text.count("\n", counted, match.start())
+            counted = match.start()
+            found.append((name, line))
+    return found
+
+
 def load_deny_terms(path):
     if not path:
         return []

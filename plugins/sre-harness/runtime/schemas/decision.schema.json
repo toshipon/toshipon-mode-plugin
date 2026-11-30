@@ -107,7 +107,7 @@
       "additionalProperties": false,
       "required": ["backend", "call_id"],
       "properties": {
-        "backend": { "enum": ["claude", "stub"] },
+        "backend": { "enum": ["claude", "stub", "file"] },
         "call_id": { "type": "string", "pattern": "^LC-[0-9]{4,}$" }
       }
     }

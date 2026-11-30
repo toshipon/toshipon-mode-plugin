@@ -780,7 +780,6 @@ def analyze(run_dir, context):
         "links": link_rows,
     }
     records.validate("trace-link", trace_file, "file")
-    records.write_json(paths.child(run_dir, "trace.json"), trace_file)
 
     facts_registry = registry_facts(registry, documents)
     facts_branch = default_facts(registry, tree)
@@ -921,6 +920,9 @@ def analyze(run_dir, context):
     candidates = semantic_conflicts(analyses, limitations)
     titles = {pull["number"]: pull["title"] for pull in pulls}
     explained = _explain(session, candidates, titles)
+    # Written after the last backend call: a call that stops the stage (a `file` answer still
+    # owed) must not leave a new trace next to the findings of an earlier run.
+    records.write_json(paths.child(run_dir, "trace.json"), trace_file)
     for index, (entity, key, numbers, items, values, notes) in enumerate(candidates, start=1):
         listed = "; ".join(f"#{n}: {', '.join(values[n])}" for n in numbers)
         text, by = explained.get(index, (None, "template"))

@@ -137,3 +137,30 @@ def test_excluding_a_pr_the_run_did_not_collect_is_an_input_error(tmp_path, home
     run_id, code, _ = made_split(tmp_path, home, evaluation_scenario(), "--exclude-pr", "9999")
     assert code == 2
     assert not (run_dir(home, run_id) / "split.json").exists()
+
+
+def test_split_says_whether_the_evaluation_side_can_be_evaluated(tmp_path, home, clock, capsys):
+    capsys.readouterr()
+    _, code, summary = made_split(tmp_path, home, evaluation_scenario())
+    assert code == 0
+    forecast = summary["evaluation_forecast"]
+    assert forecast["prs_with_hunks"] == 3 and forecast["min_prs"] == 30
+    assert forecast["evaluable"] is False
+    stderr = capsys.readouterr().err
+    assert "3 evaluation PR(s) with hunks, fewer than 30" in stderr and "unevaluable" in stderr
+
+
+def test_the_forecast_is_the_number_evaluate_reports(tmp_path, home, clock):
+    run_id, split_path = generated_run(tmp_path, home, evaluation_scenario())
+    argv = ["review", "evaluate", "--run", run_id, "--split", split_path, "--backend", "stub"]
+    code, _ = run_cli(argv, home)
+    assert code == 0
+    evaluation = json.loads((run_dir(home, run_id) / "evaluation.json").read_text())
+    assert evaluation["status"] == "unevaluable"
+    code, again = run_cli(["review", "split", "--run", run_id, "--t1", SPLIT_T1], home)
+    assert code == 0
+    forecast = again["evaluation_forecast"]
+    assert forecast["evaluable"] is False
+    assert (
+        f"{forecast['prs_with_hunks']} < {forecast['min_prs']}" in evaluation["unevaluable_reason"]
+    )

@@ -13,7 +13,7 @@ import re
 
 from .. import paths, records
 from ..errors import InputError
-from ..github import graphql
+from ..github import graphql, prfile
 from .raw import RawPages
 
 SUGGESTION = re.compile(r"```suggestion[^\n]*\n(.*?)```", re.DOTALL)
@@ -162,6 +162,8 @@ class Normalizer:
         self.repo = collect["repo"]
         host = collect["source"].get("host") or "github.com"
         self.source_id = f"github:{host}/{self.repo}"
+        if collect["source"]["kind"] == prfile.SOURCE_KIND:  # no GitHub host stands behind it
+            self.source_id = f"{prfile.SOURCE_KIND}:{self.repo}"
         self.retrieved = {page["file"]: page["retrieved_at"] for page in collect["pages"]}
         self.gaps = {}
         for entry in collect["missing"]:

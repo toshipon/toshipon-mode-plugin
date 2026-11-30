@@ -1,10 +1,17 @@
-"""Backends for the stages that ask a model: `claude` (the Claude CLI, through guard) and `stub`.
+"""Backends for the stages that ask a model: `claude` (the Claude CLI, through guard), `file`
+(an answer the calling session wrote to a file) and `stub`.
 
 `stub` is deterministic. Each stage passes a function that turns the DATA value into an answer
 by fixed rules, so tests and the end-to-end run need no login and cost nothing. It says nothing
 about how well a model would do.
 
-Every call, stub included:
+`file` starts no process and opens no connection. A call whose answer is not in `--answers` yet
+writes its request (the prompt and the answer's JSON Schema) into the run and stops the stage
+with `AnswerPending`; the session that runs the harness writes the answer and runs the stage
+again. Whoever reads the request receives the run's text: that is the caller's choice, made
+outside the harness.
+
+Every call, stub and file included:
 
 1. renders the prompt as instructions followed by one JSON value between DATA markers,
 2. checks the whole prompt against the deny-terms file and the size cap before anything else,
@@ -18,14 +25,19 @@ as the CLI's own `--max-budget-usd`.
 
 import json
 import math
+import os
 import re
+from pathlib import Path
 
 from . import guard, paths, privacy, records
-from .errors import BoundaryError, InputError, QualityGateError
+from .errors import EXIT_QUALITY, BoundaryError, HarnessError, InputError, QualityGateError
 
-BACKENDS = ("claude", "stub")
+BACKENDS = ("claude", "stub", "file")
 AUTH_MODES = tuple(guard.CLAUDE_AUTH)
 CALLS_FILE = "llm-calls.jsonl"
+REQUESTS_DIR = "llm-requests"  # in the run: what a `file` answer is still owed for
+MAX_ANSWER_BYTES = 4 * 1024 * 1024
+MAX_LOCATIONS = 10  # places a refusal lists before it only counts the rest
 DEFAULT_TIMEOUT = 300
 MAX_PROMPT_BYTES = 1024 * 1024
 MIN_CALL_BUDGET_USD = 0.0001
@@ -110,35 +122,100 @@ def parse_envelope(stdout, strict=True):
     return parsed
 
 
-def _strings(value):
-    """Every string in a JSON-like value, dict keys included, as it is before JSON escaping."""
+class AnswerPending(HarnessError):
+    """`--backend file` has no answer for this prompt yet. Not a QualityGateError: a stage
+    that records a failed call and goes on must not record this one, it has to stop."""
+
+    exit_code = EXIT_QUALITY
+
+
+_PLAIN_KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,40}")
+_MAX_LABEL = 200
+
+
+def _label(value):
+    """What names the object a string sits in (`path`, else `ref`, else `id`), when it is safe
+    to print: one printable line that is not itself secret-shaped."""
+    for key in ("path", "ref", "id"):
+        name = value.get(key)
+        if isinstance(name, str) and 0 < len(name) <= _MAX_LABEL and name.isprintable():
+            return None if privacy.find_secrets(name) else f"{key} {name}"
+    return None
+
+
+def _located(value, where, label=None):
+    """(position, string, path label) for every string in a JSON-like value, dict keys
+    included, each as it is before JSON escaping. Keys copied from input are not printed."""
     if isinstance(value, str):
-        yield value
+        yield where, value, label
     elif isinstance(value, dict):
+        label = _label(value) or label
         for key, item in value.items():
-            yield from _strings(key)
-            yield from _strings(item)
+            # Every key is checked as a string. Its name shows in a position only when it
+            # reads as a field name and holds no secret shape.
+            yield f"{where}.<key>", str(key), None
+            plain = isinstance(key, str) and _PLAIN_KEY.fullmatch(key)
+            name = key if plain and not privacy.find_secrets(key) else "<key>"
+            yield from _located(item, f"{where}.{name}", label)
     elif isinstance(value, (list, tuple)):
-        for item in value:
-            yield from _strings(item)
+        for index, item in enumerate(value):
+            yield from _located(item, f"{where}[{index}]", label)
 
 
 def check_sendable(what, values, deny_terms):
     """Refuse before anything leaves the machine: a deny term, or text shaped like a secret.
 
-    Checked on the raw strings, because serialising to JSON escapes quotes, backslashes and
-    control characters and a term containing them would no longer match. Only the shape names
-    are reported, never the matched text.
+    `values` is (instructions, DATA). Checked on the raw strings, because serialising to JSON
+    escapes quotes, backslashes and control characters and a term containing them would no
+    longer match. A refusal says where each shape sits (the position in DATA, the line inside
+    that string, the `path`, `ref` or `id` of the object around it) and its name, never the matched text.
     """
-    texts = [text for value in values for text in _strings(value)]
-    for text in texts:
+    instructions, data = values
+    texts = [("the instructions", instructions, None), *_located(data, "DATA")]
+    for _, text, _ in texts:
         privacy.assert_sendable(text, deny_terms, what)
-    shapes = sorted({shape for text in texts for shape in privacy.find_secrets(text)})
-    if shapes:
+    places = []
+    for where, text, label in texts:
+        for shape, line in privacy.secret_lines(text):
+            source = f" ({label})" if label else ""
+            places.append(f"{shape} at {where} line {line}{source}")
+    if places:
+        more = len(places) - MAX_LOCATIONS
+        listed = ", ".join(places[:MAX_LOCATIONS]) + (f" and {more} more" if more > 0 else "")
         raise BoundaryError(
-            f"refused to send {what}: it contains text shaped like {', '.join(shapes)}; "
-            "nothing was sent."
+            f"refused to send {what}: it contains text shaped like a secret: {listed}; "
+            "nothing was sent. Mask or remove that text at its source, or leave the source "
+            "out of the run."
         )
+
+
+def _check_answers(answers, run_dir):
+    """Answers come from the session that runs the harness and from nobody else: a directory
+    of the state root would hand the harness its own files back (a request read as an answer),
+    and one another account can write to would let it plant an answer."""
+    real = answers.resolve()
+    state = Path(run_dir).resolve().parent.parent  # <state root>/runs/<run id>
+    if real == state or state in real.parents:
+        raise InputError(f"--answers must be outside the state root ({state}): {answers}")
+    status = real.stat()
+    if status.st_uid != os.getuid() or status.st_mode & 0o022:
+        raise BoundaryError(
+            "refused --answers: the directory is writable by others or owned by another "
+            f"account ({answers}). Use a directory only you can write to (chmod go-w)."
+        )
+
+
+def _read_answer(path):
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+    try:
+        handle = os.open(path, flags)
+    except OSError as error:
+        raise InputError(f"cannot read the answer file: {error.strerror}") from None
+    with os.fdopen(handle, "rb") as stream:
+        data = stream.read(MAX_ANSWER_BYTES + 1)
+    if len(data) > MAX_ANSWER_BYTES:
+        raise InputError(f"the answer file is over {MAX_ANSWER_BYTES} bytes: {path}")
+    return data
 
 
 def calls(run_dir):
@@ -166,9 +243,21 @@ class Session:
         timeout=DEFAULT_TIMEOUT,
         model=None,
         env=None,
+        answers=None,
     ):
         if backend not in BACKENDS:
             raise InputError(f"--backend must be one of {', '.join(BACKENDS)}.")
+        if (backend == "file") != (answers is not None):
+            raise InputError(
+                "--backend file needs --answers <directory>, and only file takes --answers."
+            )
+        if answers is not None:
+            answers = Path(answers)
+            if answers.is_symlink():
+                raise BoundaryError("refused --answers: it is a symlink.")
+            if not answers.is_dir():
+                raise InputError(f"--answers is not a directory: {answers}")
+            _check_answers(answers, run_dir)
         if backend == "claude":
             if auth_mode not in AUTH_MODES:
                 raise InputError("--backend claude needs --auth-mode api-key or subscription.")
@@ -186,11 +275,12 @@ class Session:
         self.timeout = timeout
         self.model = model
         self.env = env
+        self.answers = answers
         self.last_call_id = None
 
     def ask(self, stage, instructions, data, schema_name, stub):
         """One call. Returns the schema-valid answer and the id of the recorded call."""
-        # One path for both backends: the stub refuses exactly what claude would refuse.
+        # One path for every backend: stub and file refuse exactly what claude would refuse.
         check_sendable(f"the {stage} prompt", (instructions, data), self.deny_terms)
         prompt = render_prompt(instructions, data)
         size = len(prompt.encode("utf-8"))
@@ -208,6 +298,8 @@ class Session:
         if self.backend == "stub":
             output = stub(data)
             self._record(row, status="ok", cost_usd=0, cost_known=True, charged_usd=0)
+        elif self.backend == "file":
+            output = self._file(stage, prompt, schema_name, row)
         else:
             output = self._claude(prompt, schema_name, row)
         problems = records.violations(schema_name, output)
@@ -217,6 +309,59 @@ class Session:
                 + "; ".join(problems[:3])
             )
         self.last_call_id = row["id"]
+        return output
+
+    def _file(self, stage, prompt, schema_name, row):
+        """The answer the calling session wrote for exactly this prompt, or its request."""
+        assert self.answers is not None
+        name = f"{row['prompt_sha256']}.json"
+        answer = self.answers / name
+        if answer.is_symlink():
+            raise BoundaryError(f"refused the answer file: it is a symlink ({answer}).")
+        if not answer.is_file():
+            request = paths.child(self.run_dir, REQUESTS_DIR, name)
+            records.write_json(
+                request,
+                {
+                    "schema_version": records.SCHEMA_VERSION,
+                    "run_id": self.run_dir.name,
+                    "stage": stage,
+                    "prompt_sha256": row["prompt_sha256"],
+                    "answer_file": name,
+                    "schema_name": schema_name,
+                    "schema": records.schema(schema_name),
+                    "prompt": prompt,
+                },
+            )
+            raise AnswerPending(
+                f"the {stage} answer is not in --answers yet. The request (the prompt and the "
+                f"JSON Schema of the answer) is in {request}. Write the answer as one JSON "
+                f"object to {answer} and run the same command again. The harness sent nothing; "
+                "the request holds text of the run, so only a session allowed to read that "
+                "text should open it."
+            )
+        data = _read_answer(answer)
+        try:
+            output = json.loads(data.decode("utf-8"))
+        except (UnicodeDecodeError, ValueError):
+            raise InputError(f"the answer file is not UTF-8 JSON: {answer}") from None
+        if not isinstance(output, dict):
+            raise InputError(f"the answer file must hold one JSON object: {answer}")
+        digest = records.sha256(data)
+        # A stage with several calls is run once per answer; the answers already given are
+        # read again each time. They are one call each in the ledger, not one per run.
+        for earlier in calls(self.run_dir):
+            same = (earlier["stage"], earlier["backend"], earlier["prompt_sha256"]) == (
+                stage,
+                "file",
+                row["prompt_sha256"],
+            )
+            if same and earlier.get("answer_sha256") == digest and earlier["status"] == "ok":
+                row.update(earlier)
+                return output
+        self._record(
+            row, status="ok", cost_usd=0, cost_known=True, charged_usd=0, answer_sha256=digest
+        )
         return output
 
     def _claude(self, prompt, schema_name, row):

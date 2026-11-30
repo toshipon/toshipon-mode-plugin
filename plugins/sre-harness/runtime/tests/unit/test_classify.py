@@ -218,6 +218,62 @@ def test_a_rule_file_over_the_cap_stops_instead_of_being_cut(tmp_path, home, clo
     assert code == 2 and outputs["classified"] is None
 
 
+def many_rules(directory):
+    """http.md (the rules the lessons meet), then two larger files of other rules."""
+    write_rules(directory)
+    (directory / "style.md").write_text("- Prefer short names.\n" * 20)
+    (directory / "zz-long.md").write_text("- Keep functions small.\n" * 20)
+    return directory
+
+
+def test_the_total_cap_names_the_file_and_the_way_out(tmp_path, home, clock, monkeypatch, capsys):
+    monkeypatch.setattr(classify, "MAX_RULES_BYTES", 600)
+    run_id = analyzed_run(tmp_path, home)
+    capsys.readouterr()
+    code, _, _, outputs = classified(home, run_id, many_rules(tmp_path / "rules"))
+    assert code == 2 and outputs["classified"] is None
+    stderr = capsys.readouterr().err
+    assert "style.md" in stderr and "--skip-rules-over-limit" in stderr
+
+
+def test_rule_files_over_the_limits_can_be_left_out_and_are_reported(
+    tmp_path, home, clock, monkeypatch, capsys
+):
+    monkeypatch.setattr(classify, "MAX_RULES_BYTES", 600)
+    monkeypatch.setattr(classify, "MAX_RULE_FILE_BYTES", 500)
+    run_id = analyzed_run(tmp_path, home)
+    rules = many_rules(tmp_path / "rules")
+    (rules / "aa-huge.md").write_text("- A very long rule file.\n" * 40)
+    capsys.readouterr()
+    code, summary, _, outputs = classified(home, run_id, rules, "--skip-rules-over-limit")
+    assert code == 0
+    assert summary["rule_files_over_limit"] == [
+        {"file": "aa-huge.md", "reason": "file_over_limit", "limit_bytes": 500},
+        {"file": "style.md", "reason": "total_over_limit", "limit_bytes": 600},
+        {"file": "zz-long.md", "reason": "total_over_limit", "limit_bytes": 600},
+    ]
+    assert summary["rules"] == 3  # http.md was read in full, never cut
+    assert {row["existing_ref"].split("#")[0] for row in outputs["conflicts"]} == {"http.md"}
+    stored = json.loads((run_dir(home, run_id) / "classify.json").read_text())
+    assert stored["rule_files_over_limit"] == summary["rule_files_over_limit"]
+    assert "3 rule file(s) were left out" in capsys.readouterr().err
+
+
+def test_a_file_that_is_not_text_is_an_error_even_when_it_would_be_left_out(
+    tmp_path, home, clock, monkeypatch
+):
+    monkeypatch.setattr(classify, "MAX_RULES_BYTES", 300)
+    run_id = analyzed_run(tmp_path, home)
+    rules = write_rules(tmp_path / "rules")
+    (rules / "zz-binary.md").write_bytes(b"\xff\xfe" * 200)
+    code, _, _, _ = classified(home, run_id, rules, "--skip-rules-over-limit")
+    assert code == 2
+
+
+def test_without_the_flag_the_summary_has_no_over_limit_list(scenario):
+    assert "rule_files_over_limit" not in scenario[1]
+
+
 @pytest.mark.parametrize("problem", ["missing_dir", "no_backend", "not_analyzed"])
 def test_inputs_must_exist(tmp_path, home, clock, problem):
     if problem == "not_analyzed":
