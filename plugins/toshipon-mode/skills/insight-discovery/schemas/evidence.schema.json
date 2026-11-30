@@ -13,7 +13,7 @@
       "additionalProperties": false,
       "required": ["adapter", "locator", "content_sha256", "retrieved_at"],
       "properties": {
-        "adapter": { "enum": ["claude_insights", "manual", "ledger", "review"] },
+        "adapter": { "enum": ["claude_insights", "manual", "ledger", "review", "sre_harness"] },
         "locator": { "description": "Where it came from, with paths and ids hashed.", "type": "string", "minLength": 1, "maxLength": 200 },
         "content_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
         "retrieved_at": { "type": "string", "minLength": 1 }

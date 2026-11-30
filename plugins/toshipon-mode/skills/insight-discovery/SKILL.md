@@ -20,8 +20,8 @@ argument-hint: "[next | 候補 ID]"
 ## 1 回の進め方
 
 1. `next` を実行し、返った行動だけを行う。`start_cycle`、`stage`、`finalize`、`none` のどれかが返る。`finalize` が返ったら `finalize` コマンドでサイクルを閉じる（`step record` は最後の段を記録すると自動で閉じるので、これが返るのは途中で切れたときだけである）。`none` は「新しい証拠が無い」で、正常な終了である。
-2. 入力を足すときは `ingest --source <adapter> [--path]` を使う。`manual`（JSON / Markdown の手動エクスポート）、`ledger`（土台の hook 記録と実行台帳）、`claude_insights`（`/insights` が残した構造化項目）、`review`（pr-feedback の指摘ファイル）がある。秘密情報の形をした文字列と禁止語は保存前に伏せられる。
-3. adapter を設定してあれば `run --daily` が、取り込みから候補の登録までを上限の範囲で進める。先に `run --daily --dry-run` で、読む件数と呼び出し回数の見積もりを確かめられる。
+2. 入力を足すときは `ingest --source <adapter> [--path]` を使う。`manual`（JSON / Markdown の手動エクスポート）、`ledger`（土台の hook 記録と実行台帳）、`claude_insights`（`/insights` が残した構造化項目）、`review`（pr-feedback の指摘ファイル）、`sre_harness`（sre-harness の run がどう終わったか。段の名前、exit code、status だけ）がある。秘密情報の形をした文字列と禁止語は保存前に伏せられる。
+3. adapter を設定してあれば `run --daily` が、取り込みから候補の登録までを上限の範囲で進める。先に `run --daily --dry-run` で、読む件数、呼び出し回数の見積もり、adapter が設定済みか（`ready` と `blocked`）を確かめられる。`blocked` に出た adapter が要る段で、`run --daily` は止まる。次の段がそれなら何も読まずに止まり、新しいサイクルの最初の段がそれならサイクルを開かない。途中の段（analyst だけ設定したときの audit）なら、その手前までを記録して止まるので、そこから `step prompt` / `step record` で手で進める。
 4. adapter を使わず対話で進めるときは、段ごとに `step prompt <stage>` で渡された `data` を読み、`agents/insight-discovery.md` の該当する役割に従って JSON を書き、`step record <stage> --file <path>` で記録する。段は observe、structure、hypothesize、audit、assess の順である。
 5. audit の段は自分で書かない。`insight-auditor` agent を別コンテキストで起動して `data` を渡し、返った JSON を `step record audit --file <path> --independence subagent` で記録する。`same_context` で記録した監査は独立とみなされず、候補は提示されない。
 

@@ -7,7 +7,13 @@ import time
 from pathlib import Path
 
 from .. import guard, llm, paths, privacy, records
-from ..errors import EXIT_OK, EXIT_QUALITY, BoundaryError, InputError
+from ..errors import (
+    EXIT_OK,
+    EXIT_QUALITY,
+    BoundaryError,
+    InputError,
+    QualityGateError,
+)
 from ..github.fixture import FixtureTransport
 from ..github.prfile import SOURCE_KIND, PrFileTransport
 from ..github.rest import GhTransport, Limiter
@@ -212,6 +218,7 @@ def _evaluate(args, env, out):
     evaluation = evaluate_stage.evaluate(
         run_dir, root, split, session, args.adjudication, thresholds
     )
+    args.outcome = evaluation["status"]  # evaluated or unevaluable, into timings.jsonl
     if args.format == "evaluator-output":
         print(json.dumps(evaluate_stage.evaluator_output(evaluation)), file=out)
     else:
@@ -289,25 +296,42 @@ def _retire(args, env, out):
 
 
 def _timed(stage, handler):
-    """Run a stage and add its wall-clock seconds to the run's timings.jsonl."""
+    """Run a stage and add a row to the run's timings.jsonl: its wall-clock seconds and how it
+    ended. A stage that stops on a quality gate, an input error or a boundary leaves its exit
+    code too (never its message), so what failed can be counted without reading the run. A
+    handler may set `args.outcome` to one word about its own result."""
+
+    def record(args, env, started, started_at, code):
+        run_id = getattr(args, "run", None)
+        if run_id is None:
+            return
+        run_dir = paths.open_run(paths.state_root(env), run_id)
+        path = paths.child(run_dir, evaluate_stage.TIMINGS)
+        rows = records.read_jsonl(path) if path.is_file() else []
+        row = {
+            "stage": stage,
+            "started_at": started_at,
+            "seconds": round(timer() - started, 3),
+            "exit_code": code,
+        }
+        outcome = getattr(args, "outcome", None)
+        if outcome is not None:
+            row["outcome"] = outcome
+        records.write_jsonl(path, [*rows, row])
 
     def run(args, env, out):
         started, started_at = timer(), records.iso()
-        code = handler(args, env, out)
-        run_id = getattr(args, "run", None)
-        if run_id is not None:
-            run_dir = paths.open_run(paths.state_root(env), run_id)
-            path = paths.child(run_dir, evaluate_stage.TIMINGS)
-            rows = records.read_jsonl(path) if path.is_file() else []
-            rows.append(
-                {
-                    "stage": stage,
-                    "started_at": started_at,
-                    "seconds": round(timer() - started, 3),
-                    "exit_code": code,
-                }
-            )
-            records.write_jsonl(path, rows)
+        try:
+            code = handler(args, env, out)
+        except (QualityGateError, InputError, BoundaryError) as stopped:
+            try:
+                record(args, env, started, started_at, stopped.exit_code)
+            except Exception:
+                # No such run, a row that cannot be read or written: whatever goes wrong
+                # here, the stage's own error is the one the caller gets.
+                pass
+            raise
+        record(args, env, started, started_at, code)
         return code
 
     return run

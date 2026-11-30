@@ -443,6 +443,20 @@ def _ingest_sources(home, config, settings, now, write):
     return report
 
 
+def _not_configured(adapter):
+    return (
+        f"insight agents.{adapter} is not configured: a run stops at the first stage that "
+        "needs it. Set it in insight/config.json, or run that stage by hand with "
+        "`step prompt` and `step record`."
+    )
+
+
+def _require_adapter(settings, stage):
+    adapter = STAGE_ROLES[stage][2]
+    if adapter not in settings["agents"]:
+        raise HarnessError(_not_configured(adapter))
+
+
 def plan(home, config, settings, now):
     """Dry run: what a daily run would read and do. Nothing is written and no model is called."""
     ingested = _ingest_sources(home, config, settings, now, write=False)
@@ -458,17 +472,31 @@ def plan(home, config, settings, now):
     else:
         calls = 0
     limit = settings["limits"]["max_llm_calls_per_run"]
+    # The stages this run can reach: the rest of the cycle, and, when the call limit leaves
+    # room after it, the stages of the cycle a run opens next.
+    stages = list(st.STAGES[len(st.STAGES) - calls :])
+    if calls:
+        stages = (stages + list(st.STAGES))[:limit]
+    needed = sorted({STAGE_ROLES[stage][2] for stage in stages})
+    blocked = [_not_configured(adapter) for adapter in needed if adapter not in settings["agents"]]
     return {
         "dry_run": True,
         "ingest": ingested,
         "next": step,
         "estimated_llm_calls": min(calls, limit),
         "llm_call_limit": limit,
+        "agents": {
+            adapter: "configured" if adapter in settings["agents"] else "not_configured"
+            for adapter in sorted({role[2] for role in STAGE_ROLES.values()})
+        },
+        "blocked": blocked,
+        "ready": not blocked,
     }
 
 
 def run_daily(home, config, settings, now, invoke=None, budget=None, timer=time.monotonic):
     """Ingest what is new, then advance the loop until it is done or a limit stops it."""
+    checked = not invoke  # the configured adapters are used: a missing one is known beforehand
     if not invoke:
         # A run started by hand spends from the same daily cap as the scheduled ones.
         budget = budget or agents.Budget(home, now, config["budget"]["max_cost_per_day"])
@@ -476,6 +504,13 @@ def run_daily(home, config, settings, now, invoke=None, budget=None, timer=time.
     limits, started, calls, output = settings["limits"], timer(), 0, None
     allowed = config["llm_policy"]["allowed_classifications"]
     with locked(st.root(home) / "run.lock", blocking=False):
+        # A run that could not take one step changes nothing: with an open cycle whose next
+        # stage has no adapter it stops before it ingests, and it never opens a cycle whose
+        # first stage has none. A stage further on stops the run where it always did, with
+        # what was done before it kept (an analyst alone, the audit recorded by hand).
+        waiting = next_action(st.load(home), allowed)
+        if checked and waiting["action"] == "stage":
+            _require_adapter(settings, waiting["stage"])
         summary: dict = {
             "ingest": _ingest_sources(home, config, settings, now, write=True),
             "cycles": [],
@@ -484,6 +519,8 @@ def run_daily(home, config, settings, now, invoke=None, budget=None, timer=time.
             state = st.load(home)
             step = next_action(state, allowed)
             if step["action"] == "start_cycle":
+                if checked:
+                    _require_adapter(settings, st.STAGES[0])
                 start_cycle(home, settings, now, allowed)
             elif step["action"] == "finalize":
                 summary["cycles"].append(finalize(home, now, settings))

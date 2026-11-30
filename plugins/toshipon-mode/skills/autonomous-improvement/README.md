@@ -268,7 +268,7 @@ adapter は `agents.<役割>` に設定します。ローカルコマンド（`a
 - `loop-engineering` は、プロダクトの仮説をマージ・デプロイ・本番計測で検証するループです。この Harness はマージもデプロイもしません。「tick は台帳から次の行動を決める純関数」という考え方だけを共有します。
 - `verification-loop` は PR 前の検証です。改善ループの `guard.checks` に、その repository の検証コマンドを書けます。
 - `nfr-design` の runtime とは独立です。道具立て（Python 3.10+、jsonschema、ruff、pyright、unittest）と、adapter の出力を schema で検査する方針を合わせています。
-- レビュー指摘の学習や仕様の整合性検査のような別の harness を足すときの連携点は 3 つです。record の共通項目（`schema_version`、`id`、`run_id`、`created_at`）、承認者に AI の名前を受け付けない規則、confidence の語彙（`candidate` / `recurring` / `strong`、`toshipon-mode` の review-bot-triage と同じ）です。失敗の出所は `evolve.occurrences` に足せます。改善候補の承認は proposal と同じ流れに載せられます。この repository にそうした harness の実体はまだ無いので、連携点の設計だけです。
+- レビュー指摘の学習や仕様の整合性検査のような別の harness を足すときの連携点は 3 つです。record の共通項目（`schema_version`、`id`、`run_id`、`created_at`）、承認者に AI の名前を受け付けない規則、confidence の語彙（`candidate` / `recurring` / `strong`、`toshipon-mode` の review-bot-triage と同じ）です。失敗の出所は `evolve.occurrences` に足せます。改善候補の承認は proposal と同じ流れに載せられます。sre-harness plugin の run の結果（review の段の exit code、`partial`、`unevaluable`、監査の `blocked` など）を数える入口は、`insight-discovery` の `sre_harness` adapter にあります（`insight ingest --source sre_harness`）。`evolve analyze` が読む失敗の出所（`evolve.occurrences`）には、まだ足していません。Harness のメタ改善が sre-harness の失敗を直接パターンに畳む経路は、設計だけです。
 
 ## テスト
 

@@ -14,7 +14,7 @@
         "additionalProperties": false,
         "required": ["adapter"],
         "properties": {
-          "adapter": { "enum": ["claude_insights", "manual", "ledger", "review"] },
+          "adapter": { "enum": ["claude_insights", "manual", "ledger", "review", "sre_harness"] },
           "path": { "type": "string", "minLength": 1 }
         }
       }
