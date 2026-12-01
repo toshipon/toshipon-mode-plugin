@@ -1,0 +1,545 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:sre-harness:spec-reconciliation",
+  "title": "spec-reconciliation",
+  "description": "Project-level decision reconciliation report (reconciliation.json) and candidate confirmation ledger ($defs/confirmations_ledger). Keeps unconfirmed candidates strictly separate from the approved Decision Registry and the knowledge index.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "created_at",
+    "project_id",
+    "previous_run_id",
+    "status",
+    "policy",
+    "sources",
+    "active_agreements",
+    "candidates",
+    "conflicts",
+    "diff_from_previous",
+    "escalation_queue",
+    "policy_notes",
+    "metrics"
+  ],
+  "properties": {
+    "schema_version": { "$ref": "urn:sre-harness:common#/$defs/schema_version" },
+    "run_id": { "$ref": "urn:sre-harness:common#/$defs/run_id" },
+    "created_at": { "$ref": "urn:sre-harness:common#/$defs/timestamp" },
+    "project_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?![\\s\\S])" },
+    "previous_run_id": {
+      "anyOf": [
+        { "$ref": "urn:sre-harness:common#/$defs/run_id" },
+        { "type": "null" }
+      ]
+    },
+    "status": { "enum": ["complete", "partial", "stale"] },
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "policy_hash",
+        "external_approval_reuse",
+        "batch_promotion",
+        "high_risk_domains",
+        "config_hash"
+      ],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "policy_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+        "external_approval_reuse": { "const": "disabled" },
+        "batch_promotion": { "const": "disabled" },
+        "high_risk_domains": {
+          "type": "array",
+          "items": { "type": "string", "minLength": 1, "maxLength": 64 }
+        },
+        "config_hash": {
+          "anyOf": [{ "$ref": "urn:sre-harness:common#/$defs/sha256" }, { "type": "null" }]
+        },
+        "policy_file_sha256": {
+          "anyOf": [{ "$ref": "urn:sre-harness:common#/$defs/sha256" }, { "type": "null" }]
+        }
+      }
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "documents_sha256",
+        "ingest_status",
+        "input_missing",
+        "findings_status",
+        "knowledge_generation",
+        "pr_heads"
+      ],
+      "properties": {
+        "documents_sha256": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+        "ingest_status": { "enum": ["complete", "partial", "absent"] },
+        "input_missing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["source_id", "locator", "reason"],
+            "properties": {
+              "source_id": { "type": "string", "minLength": 1, "maxLength": 300 },
+              "locator": { "type": "string", "minLength": 1, "maxLength": 400 },
+              "reason": { "type": "string", "minLength": 1, "maxLength": 200 }
+            }
+          }
+        },
+        "findings_status": { "enum": ["complete", "partial", "stale", "absent"] },
+        "knowledge_generation": { "anyOf": [{ "type": "integer", "minimum": 0 }, { "type": "null" }] },
+        "pr_heads": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [{ "$ref": "urn:sre-harness:common#/$defs/git_sha" }, { "type": "null" }]
+          }
+        }
+      }
+    },
+    "active_agreements": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/active_agreement" }
+    },
+    "candidates": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/candidate" }
+    },
+    "conflicts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/conflict" }
+    },
+    "diff_from_previous": { "$ref": "#/$defs/diff" },
+    "escalation_queue": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/escalation" }
+    },
+    "policy_notes": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1, "maxLength": 1000 }
+    },
+    "metrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "active_agreements",
+        "explicit_reused",
+        "inferred_candidates",
+        "batch_eligible",
+        "confirmed_candidates",
+        "individual_decisions",
+        "conflicts",
+        "unchanged_reused",
+        "reconfirmation_needed",
+        "fetch_failed_carried_forward",
+        "llm_calls",
+        "llm_tokens"
+      ],
+      "properties": {
+        "active_agreements": { "type": "integer", "minimum": 0 },
+        "explicit_reused": { "type": "integer", "minimum": 0 },
+        "inferred_candidates": { "type": "integer", "minimum": 0 },
+        "batch_eligible": { "type": "integer", "minimum": 0 },
+        "confirmed_candidates": { "type": "integer", "minimum": 0 },
+        "individual_decisions": { "type": "integer", "minimum": 0 },
+        "conflicts": { "type": "integer", "minimum": 0 },
+        "unchanged_reused": { "type": "integer", "minimum": 0 },
+        "reconfirmation_needed": { "type": "integer", "minimum": 0 },
+        "fetch_failed_carried_forward": { "type": "integer", "minimum": 0 },
+        "llm_calls": { "type": "integer", "minimum": 0 },
+        "llm_tokens": { "type": "integer", "minimum": 0 }
+      }
+    }
+  },
+  "$defs": {
+    "candidate_id": {
+      "type": "string",
+      "pattern": "^DCN-[0-9a-f]{12}(?![\\s\\S])"
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["project_id", "systems", "components", "environments", "resources"],
+      "properties": {
+        "project_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "systems": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+        "components": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 100 } },
+        "environments": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "resources": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 200 } }
+      }
+    },
+    "evidence_item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id",
+        "document_id",
+        "section_id",
+        "locator",
+        "url",
+        "quote",
+        "content_sha256",
+        "author",
+        "author_association",
+        "review_state",
+        "pr_number"
+      ],
+      "properties": {
+        "source_id": { "type": "string", "minLength": 1, "maxLength": 300 },
+        "document_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "section_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "locator": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "url": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 500 }, { "type": "null" }] },
+        "quote": { "type": "string", "maxLength": 500 },
+        "content_sha256": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+        "author": { "anyOf": [{ "type": "string", "maxLength": 100 }, { "type": "null" }] },
+        "author_association": { "anyOf": [{ "type": "string", "maxLength": 40 }, { "type": "null" }] },
+        "review_state": { "anyOf": [{ "type": "string", "maxLength": 40 }, { "type": "null" }] },
+        "pr_number": { "anyOf": [{ "type": "integer", "minimum": 1 }, { "type": "null" }] }
+      }
+    },
+    "linked_decision": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["decision_id", "external_id", "status", "relation", "knowledge_record_id"],
+      "properties": {
+        "decision_id": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "external_id": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 64 }, { "type": "null" }] },
+        "status": { "enum": ["proposed", "approved", "rejected", "superseded", "unresolved"] },
+        "relation": {
+          "enum": ["exact", "supplement", "change_proposal", "conflict", "withdrawal_proposal", "supersedes", "ambiguous"]
+        },
+        "knowledge_record_id": {
+          "anyOf": [{ "$ref": "urn:sre-harness:knowledge-record#/$defs/record_id" }, { "type": "null" }]
+        }
+      }
+    },
+    "active_agreement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "decision_id",
+        "external_id",
+        "knowledge_record_id",
+        "title",
+        "status",
+        "scope",
+        "approvers",
+        "decided_at",
+        "reused_without_reconfirmation",
+        "freshness",
+        "related_prs",
+        "pending_changes",
+        "conflicts",
+        "evidence"
+      ],
+      "properties": {
+        "candidate_id": { "$ref": "#/$defs/candidate_id" },
+        "decision_id": { "type": "string", "pattern": "^DEC-[0-9]{4,}(?![\\s\\S])" },
+        "external_id": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 64 }, { "type": "null" }] },
+        "knowledge_record_id": {
+          "anyOf": [{ "$ref": "urn:sre-harness:knowledge-record#/$defs/record_id" }, { "type": "null" }]
+        },
+        "title": { "type": "string", "maxLength": 300 },
+        "status": { "const": "approved" },
+        "scope": { "$ref": "#/$defs/scope" },
+        "approvers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "role"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "role": { "type": "string", "minLength": 1, "maxLength": 100 }
+            }
+          }
+        },
+        "decided_at": { "anyOf": [{ "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" }, { "type": "null" }] },
+        "reused_without_reconfirmation": { "type": "boolean" },
+        "freshness": { "enum": ["fresh", "partial", "stale", "access_lost"] },
+        "related_prs": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "pending_changes": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "conflicts": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence_item" } }
+      }
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "topic_key",
+        "title",
+        "summary",
+        "structured_facts",
+        "relation_kind",
+        "triage",
+        "confirmation_status",
+        "batch_eligible",
+        "risk",
+        "risk_reasons",
+        "scope",
+        "linked_decisions",
+        "related_prs",
+        "head_shas",
+        "evidence",
+        "approval_basis",
+        "freshness",
+        "ambiguous_match",
+        "ambiguous_candidates",
+        "reused_from_previous",
+        "reconfirmation_reasons",
+        "hashes",
+        "decision_request_id"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/candidate_id" },
+        "topic_key": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "title": { "type": "string", "maxLength": 300 },
+        "summary": { "type": "string", "maxLength": 500 },
+        "structured_facts": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": { "type": "string", "maxLength": 200 }
+          }
+        },
+        "relation_kind": {
+          "enum": ["new", "supplement", "change_proposal", "conflict", "withdrawal_proposal", "proposal_only"]
+        },
+        "triage": {
+          "enum": ["explicit_agreement", "inferred_agreement", "requires_individual_decision"]
+        },
+        "confirmation_status": {
+          "enum": [
+            "reused_explicit",
+            "unconfirmed",
+            "confirmed_candidate",
+            "deferred",
+            "excluded",
+            "rejected",
+            "needs_reconfirmation",
+            "escalated"
+          ]
+        },
+        "batch_eligible": { "type": "boolean" },
+        "risk": { "enum": ["low", "medium", "high"] },
+        "risk_reasons": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 120 } },
+        "scope": { "$ref": "#/$defs/scope" },
+        "linked_decisions": { "type": "array", "items": { "$ref": "#/$defs/linked_decision" } },
+        "related_prs": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "head_shas": {
+          "type": "object",
+          "additionalProperties": {
+            "anyOf": [{ "$ref": "urn:sre-harness:common#/$defs/git_sha" }, { "type": "null" }]
+          }
+        },
+        "evidence": { "type": "array", "items": { "$ref": "#/$defs/evidence_item" } },
+        "approval_basis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "approvers", "policy_gate_reason"],
+          "properties": {
+            "status": { "enum": ["verified_explicit_registry", "unverified_external", "none"] },
+            "approvers": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 120 } },
+            "policy_gate_reason": { "anyOf": [{ "type": "string", "minLength": 1, "maxLength": 200 }, { "type": "null" }] }
+          }
+        },
+        "freshness": { "enum": ["fresh", "partial", "stale", "access_lost"] },
+        "ambiguous_match": { "type": "boolean" },
+        "ambiguous_candidates": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "reused_from_previous": { "type": "boolean" },
+        "reconfirmation_reasons": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "evidence_changed",
+              "scope_changed",
+              "policy_changed",
+              "related_decision_changed",
+              "new_conflicting_evidence",
+              "access_lost",
+              "fetch_failed",
+              "head_sha_changed"
+            ]
+          }
+        },
+        "hashes": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "evidence_hash",
+            "scope_hash",
+            "policy_hash",
+            "related_decision_version",
+            "confirmation_fingerprint"
+          ],
+          "properties": {
+            "evidence_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+            "scope_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+            "policy_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+            "related_decision_version": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+            "confirmation_fingerprint": { "$ref": "urn:sre-harness:common#/$defs/sha256" }
+          }
+        },
+        "decision_request_id": {
+          "anyOf": [{ "$ref": "urn:sre-harness:decision-request#/$defs/request_id" }, { "type": "null" }]
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "risk": { "const": "high" } } },
+          "then": { "properties": { "batch_eligible": { "const": false } } }
+        },
+        {
+          "if": { "properties": { "triage": { "const": "requires_individual_decision" } } },
+          "then": { "properties": { "batch_eligible": { "const": false } } }
+        },
+        {
+          "if": { "properties": { "ambiguous_match": { "const": true } } },
+          "then": { "properties": { "batch_eligible": { "const": false } } }
+        }
+      ]
+    },
+    "conflict": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "kind", "candidate_ids", "decision_ids", "prs", "detail", "requires_individual_decision"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^CF-[0-9]{4,}(?![\\s\\S])" },
+        "kind": {
+          "enum": [
+            "value_conflict",
+            "registry_contradiction",
+            "semantic_conflict",
+            "withdrawal_conflict",
+            "ambiguous_match",
+            "supersession_conflict"
+          ]
+        },
+        "candidate_ids": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "decision_ids": { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 64 } },
+        "prs": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "detail": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "requires_individual_decision": { "const": true }
+      }
+    },
+    "diff": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "previous_run_id",
+        "added",
+        "updated",
+        "removed",
+        "resolved",
+        "reopened",
+        "unchanged",
+        "reconfirmation_avoided",
+        "fetch_failed_carried_forward"
+      ],
+      "properties": {
+        "previous_run_id": {
+          "anyOf": [{ "$ref": "urn:sre-harness:common#/$defs/run_id" }, { "type": "null" }]
+        },
+        "added": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "updated": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "removed": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "resolved": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "reopened": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "unchanged": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "reconfirmation_avoided": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } },
+        "fetch_failed_carried_forward": { "type": "array", "items": { "$ref": "#/$defs/candidate_id" } }
+      }
+    },
+    "escalation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "topic_id",
+        "question",
+        "options",
+        "risk",
+        "relation_kind",
+        "evidence_ids",
+        "related_prs",
+        "decision_request_id",
+        "enqueue_status"
+      ],
+      "properties": {
+        "topic_id": { "$ref": "#/$defs/candidate_id" },
+        "question": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "options": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 10,
+          "items": { "type": "string", "minLength": 1, "maxLength": 100 }
+        },
+        "risk": { "enum": ["low", "medium", "high"] },
+        "relation_kind": {
+          "enum": ["new", "supplement", "change_proposal", "conflict", "withdrawal_proposal", "proposal_only"]
+        },
+        "evidence_ids": {
+          "type": "array",
+          "items": { "$ref": "urn:sre-harness:knowledge-record#/$defs/record_id" }
+        },
+        "related_prs": { "type": "array", "items": { "type": "integer", "minimum": 1 } },
+        "decision_request_id": {
+          "anyOf": [{ "$ref": "urn:sre-harness:decision-request#/$defs/request_id" }, { "type": "null" }]
+        },
+        "enqueue_status": {
+          "enum": ["not_requested", "accepted", "duplicate", "no_indexed_evidence"]
+        }
+      }
+    },
+    "confirmations_ledger": {
+      "description": "Human confirmations/deferrals/exclusions/rejections for reconciliation candidates. Never promotes candidates to approved registry decisions or mandatory rules.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "project_id", "updated_at", "entries"],
+      "properties": {
+        "schema_version": { "$ref": "urn:sre-harness:common#/$defs/schema_version" },
+        "project_id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,63}(?![\\s\\S])" },
+        "updated_at": { "$ref": "urn:sre-harness:common#/$defs/timestamp" },
+        "entries": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/candidate_id" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "candidate_id",
+              "action",
+              "responder",
+              "confirmed_at",
+              "run_id",
+              "evidence_hash",
+              "scope_hash",
+              "policy_hash",
+              "related_decision_version",
+              "confirmation_fingerprint",
+              "promoted_to_approved"
+            ],
+            "properties": {
+              "candidate_id": { "$ref": "#/$defs/candidate_id" },
+              "action": { "enum": ["confirm", "defer", "exclude", "reject"] },
+              "responder": { "type": "string", "minLength": 1, "maxLength": 100 },
+              "confirmed_at": { "$ref": "urn:sre-harness:common#/$defs/timestamp" },
+              "run_id": { "$ref": "urn:sre-harness:common#/$defs/run_id" },
+              "evidence_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+              "scope_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+              "policy_hash": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+              "related_decision_version": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+              "confirmation_fingerprint": { "$ref": "urn:sre-harness:common#/$defs/sha256" },
+              "promoted_to_approved": { "const": false }
+            }
+          }
+        }
+      }
+    }
+  }
+}

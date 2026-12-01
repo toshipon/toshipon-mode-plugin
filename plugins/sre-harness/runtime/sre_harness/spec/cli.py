@@ -6,15 +6,17 @@ import time
 from pathlib import Path
 
 from .. import guard, llm, paths, privacy, records
-from ..errors import EXIT_OK, EXIT_QUALITY, InputError
+from ..errors import EXIT_OK, EXIT_QUALITY, BoundaryError, InputError
 from ..github.fixture import FixtureTransport
 from ..github.prfile import SOURCE_KIND, PrFileTransport
 from ..github.rest import GhTransport, Limiter
+from ..knowledge import context as knowledge_context
 from . import analyze as analyze_stage
 from . import audit as audit_stage
 from . import extract as extract_stage
 from . import ingest as ingest_stage
 from . import patch as patch_stage
+from . import reconcile as reconcile_stage
 from . import report as report_stage
 
 # Injected so tests can drive rate-limit waits without waiting.
@@ -203,6 +205,66 @@ def _check_patch(args, env, out):
     return code
 
 
+def _is_terminal(stream):
+    try:
+        return bool(stream.isatty())
+    except (AttributeError, OSError, ValueError):
+        return False
+
+
+def _reconcile(args, env, out):
+    root = paths.state_root(env)
+    run_dir = paths.open_run(root, args.run)
+    task = knowledge_context.load(args.task_file) if args.task_file is not None else None
+    report, _, code = reconcile_stage.reconcile(
+        run_dir,
+        root,
+        args.project,
+        principal_name=args.principal,
+        previous_run_id=args.previous_run,
+        policy_file=args.policy_file,
+        enqueue_decisions=args.enqueue_decisions,
+        task_context=task,
+    )
+    summary = {
+        "run_id": report["run_id"],
+        "project_id": report["project_id"],
+        "previous_run_id": report["previous_run_id"],
+        "status": report["status"],
+        "policy_hash": report["policy"]["policy_hash"],
+        "metrics": report["metrics"],
+        "files": ["reconciliation.json", "reconciliation.md"],
+    }
+    print(json.dumps(summary, indent=2, ensure_ascii=False), file=out)
+    return code
+
+
+def _reconcile_confirm(args, env, out):
+    if not (_is_terminal(sys.stdin) and _is_terminal(out)):
+        raise BoundaryError(
+            "spec reconcile-confirm needs a terminal on stdin and stdout; it does not run "
+            "from a pipe or a non-interactive shell. Nothing was recorded."
+        )
+    root = paths.state_root(env)
+    run_dir = paths.open_run(root, args.run)
+    result = reconcile_stage.confirm_batch(
+        run_dir,
+        root,
+        args.project,
+        responder=args.responder,
+        confirm_ids=args.confirm or (),
+        defer_ids=args.defer or (),
+        exclude_ids=args.exclude or (),
+        reject_ids=args.reject or (),
+        lock_file=args.lock_file,
+        ask=input,
+        show=lambda text: print(text, file=out),
+        env=env,
+    )
+    print(json.dumps(result, indent=2, ensure_ascii=False), file=out)
+    return EXIT_OK
+
+
 def _llm_arguments(parser, required):
     parser.add_argument(
         "--backend",
@@ -238,7 +300,8 @@ def _llm_arguments(parser, required):
 
 def register(groups):
     spec = groups.add_parser(
-        "spec", help="specification consistency: ingest, extract, analyze, audit, report"
+        "spec",
+        help="specification consistency: ingest, extract, analyze, audit, report, reconcile",
     )
     stages = spec.add_subparsers(dest="stage", required=True)
 
@@ -329,3 +392,47 @@ def register(groups):
     )
     check.add_argument("--host", help="GitHub host, passed to gh as --hostname")
     check.set_defaults(handler=_check_patch)
+
+    rec = stages.add_parser(
+        "reconcile",
+        help="reconcile decisions across PRs, reviews and docs into a project diff report",
+    )
+    rec.add_argument("--run", required=True, help="run id that `spec extract` filled")
+    rec.add_argument("--project", required=True, help="project id (1-64 chars)")
+    rec.add_argument(
+        "--principal", help="principal from knowledge/config.json (fail-closed access)"
+    )
+    rec.add_argument("--previous-run", help="explicit previous run id to diff against")
+    rec.add_argument(
+        "--policy-file", help="optional JSON policy file (cannot bypass approval gates)"
+    )
+    rec.add_argument(
+        "--enqueue-decisions",
+        action="store_true",
+        help="enqueue individual-decision items with indexed KN- evidence into knowledge/decisions/",
+    )
+    rec.add_argument(
+        "--task-file", help="task-context JSON file (required with --enqueue-decisions)"
+    )
+    rec.set_defaults(handler=_reconcile)
+
+    rec_confirm = stages.add_parser(
+        "reconcile-confirm",
+        help="confirm/defer/exclude/reject batch-eligible low-risk candidates at a terminal",
+    )
+    rec_confirm.add_argument("--run", required=True, help="run id that `spec reconcile` filled")
+    rec_confirm.add_argument("--project", required=True, help="project id")
+    rec_confirm.add_argument("--responder", required=True, help="person confirming the batch")
+    rec_confirm.add_argument(
+        "--confirm", action="append", metavar="DCN-ID", help="confirm candidate"
+    )
+    rec_confirm.add_argument("--defer", action="append", metavar="DCN-ID", help="defer candidate")
+    rec_confirm.add_argument(
+        "--exclude", action="append", metavar="DCN-ID", help="exclude candidate"
+    )
+    rec_confirm.add_argument("--reject", action="append", metavar="DCN-ID", help="reject candidate")
+    rec_confirm.add_argument(
+        "--lock-file",
+        help="reconciliation.json or {DCN-id: confirmation_fingerprint} snapshot to detect drift",
+    )
+    rec_confirm.set_defaults(handler=_reconcile_confirm)
