@@ -84,3 +84,53 @@ def test_a_pull_without_title_or_head_lists_them_as_missing():
     _, (pr, _), _ = read({("pull", None): ok({"body": "x"}), ("issue_comments", 1): ok([])})
     assert pr["missing"] == ["title", "head.sha"]
     assert "sha" not in pr["provenance"]
+
+
+def test_include_reviews_reads_reviews_and_inline_review_comments():
+    clock = FakeClock()
+    entry = {**ENTRY, "include_reviews": True}
+    answers = {
+        ("pull", None): ok({**PULL, "state": "closed", "merged": True, "user": {"login": "alice"}}),
+        ("issue_comments", 1): ok(
+            [{"id": 10, "user": {"login": "bob"}, "author_association": "MEMBER", "body": "ok"}]
+        ),
+        ("pull_reviews", 1): ok(
+            [
+                {
+                    "id": 20,
+                    "user": {"login": "carol"},
+                    "author_association": "MEMBER",
+                    "state": "APPROVED",
+                    "body": "LGTM",
+                }
+            ]
+        ),
+        ("pull_review_comments", 1): ok(
+            [
+                {
+                    "id": 30,
+                    "user": {"login": "dave"},
+                    "author_association": "NONE",
+                    "path": "infra/prod/main.tf",
+                    "in_reply_to_id": 29,
+                    "body": "Change retention",
+                }
+            ]
+        ),
+    }
+    transport = Transport(answers)
+    docs, gaps = ingest_github.read_pull(transport, Limiter(clock, clock.sleep, 0), entry, NOW)
+    assert gaps == []
+    assert [d["kind"] for d in docs] == [
+        "github_pr",
+        "github_issue_comment",
+        "github_review",
+        "github_review_comment",
+    ]
+    assert docs[0]["front_matter"]["pr_merged"] == "true"
+    assert docs[1]["sections"][0]["locator"] == "issue_comment 10 assoc=MEMBER"
+    assert docs[2]["sections"][0]["locator"] == "review 20 state=APPROVED assoc=MEMBER"
+    assert (
+        docs[3]["sections"][0]["locator"]
+        == "review_comment 30 path=infra/prod/main.tf reply_to=29 assoc=NONE"
+    )

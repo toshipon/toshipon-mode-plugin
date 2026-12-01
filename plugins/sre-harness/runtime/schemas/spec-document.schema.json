@@ -28,6 +28,8 @@
         "minutes",
         "github_pr",
         "github_issue_comment",
+        "github_review",
+        "github_review_comment",
         "slack_export",
         "confluence_export"
       ]

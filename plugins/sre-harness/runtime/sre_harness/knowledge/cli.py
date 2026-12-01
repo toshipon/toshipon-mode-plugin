@@ -220,6 +220,7 @@ def _decision_put(args, env, out):
         now=clock(),
         head_sha=args.head_sha,
         expires_at=args.expires_at,
+        topic_id=args.topic_id,
     )
     _print(result, out)
     return EXIT_OK
@@ -453,6 +454,7 @@ def _register_decision(stages):
     )
     steps = decision.add_subparsers(dest="step", required=True)
     request_id = _pattern(decisions.REQUEST_ID, "DR- and 12 lower-case hex digits")
+    topic_id = _pattern(decisions.TOPIC_ID, "DCN- and 12 lower-case hex digits")
     head = _pattern(_HEAD, "40 or 64 lower-case hex digits")
 
     put = steps.add_parser("put", help="ask a person; accepted, or a duplicate of the same ask")
@@ -465,6 +467,11 @@ def _register_decision(stages):
     put.add_argument("--risk", required=True, choices=decisions.RISKS)
     put.add_argument("--head-sha", type=head, help="the head the question is about")
     put.add_argument("--expires-at", help="a UTC time after which the request takes no answer")
+    put.add_argument(
+        "--topic-id",
+        type=topic_id,
+        help="optional reconciliation topic id (DCN-...); deduplicates across tasks and workspaces",
+    )
     put.set_defaults(handler=_decision_put)
 
     answering = steps.add_parser("answer", help="a person's answer, at a terminal, recorded once")
