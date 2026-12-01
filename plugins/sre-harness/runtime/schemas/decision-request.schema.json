@@ -58,10 +58,15 @@
     "expires_at": {
       "description": "Optional. From then on an unanswered request is expired and takes no answer.",
       "$ref": "urn:sre-harness:common#/$defs/timestamp"
+    },
+    "topic_id": {
+      "description": "Optional reconciliation topic id (DCN-...). When set, deduplication and supersession group by topic across tasks and workspaces.",
+      "$ref": "#/$defs/topic_id"
     }
   },
   "$defs": {
     "request_id": { "type": "string", "pattern": "^DR-[0-9a-f]{12}(?![\\s\\S])" },
+    "topic_id": { "type": "string", "pattern": "^DCN-[0-9a-f]{12}(?![\\s\\S])" },
     "status": { "enum": ["open", "answered", "cancelled", "expired", "superseded"] },
     "question": {
       "type": "string",
@@ -122,7 +127,8 @@
         "revision": { "$ref": "#/$defs/listed_revision" },
         "dedupe_key": { "$ref": "#/properties/dedupe_key" },
         "created_at": { "$ref": "#/properties/created_at" },
-        "expires_at": { "$ref": "#/properties/expires_at" }
+        "expires_at": { "$ref": "#/properties/expires_at" },
+        "topic_id": { "$ref": "#/properties/topic_id" }
       }
     },
     "listed_revision": {

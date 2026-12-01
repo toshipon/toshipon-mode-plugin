@@ -76,6 +76,7 @@ LOCK = "queue.lock"
 OUTBOX, INBOX, CANCELLED = "outbox", "inbox", "cancelled"
 WAITERS, DELIVERED = "waiters", "delivered"
 REQUEST_ID = re.compile(r"DR-[0-9a-f]{12}")
+TOPIC_ID = re.compile(r"DCN-[0-9a-f]{12}")
 NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 TIMESTAMP = "%Y-%m-%dT%H:%M:%SZ"
 QUESTION_LENGTH, OPTION_LENGTH = 500, 100
@@ -183,6 +184,7 @@ class Queue:
     cancelled: dict = field(default_factory=dict)  # id -> cancellation
     waiters: dict = field(default_factory=dict)  # id -> {workspace}
     principals: dict = field(default_factory=dict)  # id -> {workspace: principal it put for}
+    waiter_tasks: dict = field(default_factory=dict)  # id -> {workspace: task_id it put for}
     delivered: dict = field(default_factory=dict)  # id -> {workspace: delivery}
 
 
@@ -223,6 +225,10 @@ def load(root):
     queue.waiters = {key: set(rows) for key, rows in waiting.items()}
     queue.principals = {
         key: {name: row["principal"] for name, row in rows.items() if "principal" in row}
+        for key, rows in waiting.items()
+    }
+    queue.waiter_tasks = {
+        key: {name: row["task_id"] for name, row in rows.items() if "task_id" in row}
         for key, rows in waiting.items()
     }
     queue.delivered = _per_workspace(base / DELIVERED)
@@ -286,6 +292,15 @@ def reason_text(reason):
 
 
 def subject(request):
+    if request.get("topic_id"):
+        return records.fingerprint(
+            [
+                "topic",
+                request["topic_id"],
+                normalized(request["question"]),
+                sorted(request["evidence_ids"]),
+            ]
+        )
     return records.fingerprint(
         [request["task_id"], normalized(request["question"]), sorted(request["evidence_ids"])]
     )
@@ -372,30 +387,46 @@ def _revision(root, task, evidence, head_sha):
     return {"generation": generation, "content_hashes": found, "head_sha": head_sha}
 
 
-def _wait(root, request_id, workspace, principal, now):
+def _wait(root, request_id, workspace, principal, now, task_id=None):
     folder = _folder(root, WAITERS, request_id)
+    payload = {
+        "request_id": request_id,
+        "workspace_id": workspace,
+        "principal": principal,
+        "at": now,
+    }
+    if task_id is not None:
+        payload["task_id"] = task_id
     try:
-        _create(
-            folder,
-            f"{workspace}.json",
-            {
-                "request_id": request_id,
-                "workspace_id": workspace,
-                "principal": principal,
-                "at": now,
-            },
-        )
+        _create(folder, f"{workspace}.json", payload)
     except FileExistsError:
         pass
 
 
-def put(root, task, *, question, options, evidence_ids, risk, now, head_sha=None, expires_at=None):
+def put(
+    root,
+    task,
+    *,
+    question,
+    options,
+    evidence_ids,
+    risk,
+    now,
+    head_sha=None,
+    expires_at=None,
+    topic_id=None,
+):
     """Put one request for `task` (a checked task-context). Returns {status, request}."""
     question, options, evidence = _checked(question, options, evidence_ids, risk)
+    if topic_id is not None and not TOPIC_ID.fullmatch(topic_id):
+        raise InputError("--topic-id must be DCN- and 12 lower-case hex digits.")
     if expires_at is not None:
         _future(expires_at, now, "--expires-at")
     revision = _revision(root, task, evidence, head_sha)
-    key = records.fingerprint([task["task_id"], normalized(question), evidence, revision])
+    if topic_id is not None:
+        key = records.fingerprint(["topic", topic_id, normalized(question), evidence, revision])
+    else:
+        key = records.fingerprint([task["task_id"], normalized(question), evidence, revision])
     workspace = task["workspace_id"]
     with _locked(root):
         queue = load(root)
@@ -404,7 +435,7 @@ def put(root, task, *, question, options, evidence_ids, risk, now, head_sha=None
         joined = [r for r in same if status(r, queue, now, superseded) in LIVE]
         if joined:
             request = min(joined, key=_order)
-            _wait(root, request["id"], workspace, task["principal"], now)
+            _wait(root, request["id"], workspace, task["principal"], now, task["task_id"])
             queue.waiters.setdefault(request["id"], set()).add(workspace)
             shown = view(request, queue, now, superseded)
             return {
@@ -429,9 +460,11 @@ def put(root, task, *, question, options, evidence_ids, risk, now, head_sha=None
         }
         if expires_at is not None:
             request["expires_at"] = expires_at
+        if topic_id is not None:
+            request["topic_id"] = topic_id
         records.validate("decision-request", request)
         _create(_folder(root, OUTBOX), f"{request['id']}.json", request)
-        _wait(root, request["id"], workspace, task["principal"], now)
+        _wait(root, request["id"], workspace, task["principal"], now, task["task_id"])
     return {"schema_version": records.SCHEMA_VERSION, "status": "accepted", "request": request}
 
 
@@ -580,7 +613,11 @@ def poll(root, workspace, *, now, task_id=None, head_sha=None):
                 request
                 for request in queue.requests.values()
                 if workspace in queue.waiters.get(request["id"], ())
-                and (task_id is None or request["task_id"] == task_id)
+                and (
+                    task_id is None
+                    or request["task_id"] == task_id
+                    or queue.waiter_tasks.get(request["id"], {}).get(workspace) == task_id
+                )
             ),
             key=lambda request: (request["created_at"], request["id"]),
         )

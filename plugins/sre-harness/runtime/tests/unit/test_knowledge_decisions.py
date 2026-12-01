@@ -671,3 +671,49 @@ def test_staleness_is_judged_with_the_principal_of_each_waiting_workspace(
     assert other["stale"] == [{"request_id": request_id, "reasons": ["evidence_unavailable"]}]
     code, mine = poll(env, "ws-a", "--head-sha", HEAD)
     assert code == 0 and [row["request_id"] for row in mine["responses"]] == [request_id]
+
+
+def test_topic_id_deduplicates_across_different_tasks_and_delivers_to_both_workspaces(
+    env, tmp_path, monkeypatch
+):
+    topic = "DCN-0123456789ab"
+    code1, first = put(
+        env, tmp_path, "--topic-id", topic, workspace="ws-a", principal="workspace-a", task="TASK-1"
+    )
+    assert code1 == 0 and first["status"] == "accepted"
+    assert first["request"]["topic_id"] == topic
+    code2, second = put(
+        env, tmp_path, "--topic-id", topic, workspace="ws-b", principal="workspace-b", task="TASK-2"
+    )
+    assert code2 == 0 and second["status"] == "duplicate"
+    assert second["request"]["id"] == first["request"]["id"]
+
+    at_terminal(monkeypatch)
+    assert answer(env, first["request"]["id"])[0] == 0
+
+    code_a, res_a = poll(env, "ws-a", "--task", "TASK-1", "--head-sha", HEAD)
+    code_b, res_b = poll(env, "ws-b", "--task", "TASK-2", "--head-sha", HEAD)
+    assert code_a == 0 and [r["request_id"] for r in res_a["responses"]] == [first["request"]["id"]]
+    assert code_b == 0 and [r["request_id"] for r in res_b["responses"]] == [first["request"]["id"]]
+
+
+def test_invalid_topic_id_is_refused(env, tmp_path):
+    code, value, _ = run(
+        env,
+        "put",
+        "--task-file",
+        str(task_file(tmp_path)),
+        "--question",
+        QUESTION,
+        "--option",
+        OPTIONS[0],
+        "--option",
+        OPTIONS[1],
+        "--evidence",
+        R1,
+        "--risk",
+        "low",
+        "--topic-id",
+        "INVALID-123",
+    )
+    assert code == 2 and value is None
