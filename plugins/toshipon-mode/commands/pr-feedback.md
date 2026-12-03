@@ -185,6 +185,11 @@ npm run test:coverage
 対応しました。[`7832fab3`](https://github.com/<owner>/<repo>/pull/<number>/commits/<full-sha>)
 ```
 
+PR の外（チャットでのレビュアーへの報告、チケットのコメント）に書くときも同じにする。読み手は SHA や
+`#123` から対象を探せないので、裸の SHA と PR 番号は書かない。チャットのツールが標準の markdown を受け付けるなら
+`[7832fab3](https://github.com/<owner>/<repo>/pull/<number>/commits/<full-sha>)`、
+`[#123](https://github.com/<owner>/<repo>/pull/123)` の形で書く。
+
 **レビュアーの提案した文面は、まずそのまま採る**
 
 レビュアーが書き換え後の文面まで示した提案（`[imo]` `[want]` など）は、原則として**提案どおりに直す**。自分の書き方に作り変えない。
