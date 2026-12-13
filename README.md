@@ -98,6 +98,10 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 - `sync-main-branch.sh`: `/sync-main` コマンドが呼び出す、メインブランチ同期の実処理です。
 
+### Hooks
+
+- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 3,000 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
+
 ## 外部参照している skill（未収録）
 
 このプラグインの skill は、以下の skill を名前で参照しますが、このプラグインには含まれていません。`/plugin` でインストールした場合は、利用側の環境に別途インストールされている前提です。
