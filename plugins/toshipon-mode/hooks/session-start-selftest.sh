@@ -20,6 +20,11 @@ for f in $(grep -o '([a-z-]*\.md)' "$principles/INDEX.md" | tr -d '()'); do
   [ -f "$principles/$f" ] || fail "INDEX links to missing $f"
 done
 
+# 注入文が指す絶対パスがすべて存在する（plugin 内でファイルを移したときのリンク切れを捕まえる）
+while IFS= read -r path; do
+  [ -e "$path" ] || fail "injected path does not exist: $path"
+done < <(grep -oE "$root/[^ 、。]+" <<<"$out" | sort -u)
+
 # JSON と誤認されない（plain stdout として扱われる）
 [ "${out:0:1}" != "{" ] || fail "output starts with '{'"
 
