@@ -11,6 +11,7 @@
   "homepage": "https://github.com/toshipon/toshipon-mode-plugin",
   "repository": "https://github.com/toshipon/toshipon-mode-plugin",
   "license": "MIT",
+  "dependencies": ["yomiyasu"],
   "keywords": [
     "analytics",
     "autonomous-loop",
