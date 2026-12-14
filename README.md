@@ -123,6 +123,8 @@ APM でインストールした場合は、公開されている取得元があ�
 
 `unslop`、`create-verification-skill`、`e2e-replay` はこのプラグインに収録済みです。
 
+`yomiyasu`（[nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)、MIT License）は、Claude Code の plugin 依存として宣言しています。`/plugin` で `toshipon-mode` を入れると一緒に入り、skill は `yomiyasu:yomiyasu` という名前になります。AI が書いた日本語を書き換えたあと、前後の版で意味が変わっていないかを検査するために使います。中身は同梱せず、`marketplace.json` から取得元のコミットを固定して参照します。`apm.yml` では未宣言です。
+
 ## 注意: skill の二重ロードについて
 
 このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
