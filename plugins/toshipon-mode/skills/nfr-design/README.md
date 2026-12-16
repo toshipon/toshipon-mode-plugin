@@ -16,7 +16,7 @@ assess が比べるのは subject・metric・scope・period がすべて一致�
 
 ## 対話で使う
 
-Claude Code に plugin を入れ、`/toshipon-mode:nfr-design <workspace>` を呼びます。既存の Doc discovery / Doc question loop が台帳を用意し、方式設計の run では prepare の前に未決定の設計論点を探します。そのあと architect が設計案を検討し、nfr-auditor が監査します。自動実行では Python が同等の設計・監査の役割を明示的に指定し、native subagent を再帰起動しません。Python の `run` 自体は探索を行わないので、対話の手順 4a を省略しないでください。
+Claude Code に plugin を入れ、`/toshipon-mode:nfr-design <workspace>` を呼びます。既存の Doc discovery / Doc question loop が台帳を用意し、方式設計の run では prepare の前に未決定の設計論点を探します。探索で確認した事実と未決論点は facts.md に戻し、architect は台帳からそれを読みます。方式の未決を REQ または nfr の open 質問にすると、既存 harness は設計生成を止めます。そのあと architect が設計案を検討し、nfr-auditor が監査します。自動実行では Python が同等の設計・監査の役割を明示的に指定し、native subagent を再帰起動しません。Python の `run` 自体は探索を行わないので、対話の手順 4a を省略しないでください。
 
 Python 3.10 以上が必要です。まず plugin 配布での利用を対象にします。APM で runtime・Schema・Agent が元の配置を保たない構成は未検証です。
 
