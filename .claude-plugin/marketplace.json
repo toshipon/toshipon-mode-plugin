@@ -7,7 +7,7 @@
       "name": "toshipon-mode",
       "source": "./plugins/toshipon-mode",
       "description": "Playbook-driven working mode for non-trivial tasks: verbatim playbook todolists, engineering principles, evidence-gated completion, plus the how/why/unslop/technical-writing/arena/interrogate skill set it routes to.",
-      "version": "0.21.1",
+      "version": "0.25.0",
       "author": { "name": "toshipon" }
     },
     {
@@ -16,6 +16,17 @@
       "description": "Read-only harnesses for review learning and specification consistency: structured lessons from GitHub review history, decision and requirement traceability across open pull requests, an evidence contract for IaC delivery, and a knowledge index that returns the approved norms for one task within an access filter and a token budget.",
       "version": "0.4.0",
       "author": { "name": "toshipon" }
+    },
+    {
+      "name": "yomiyasu",
+      "source": {
+        "source": "github",
+        "repo": "nanaism/yomiyasu",
+        "ref": "v3.5.1",
+        "sha": "f0b626fd7f7a4d466e0f6c6abb31dcd282c1164b"
+      },
+      "description": "AI が生成した日本語を、意味と条件を保って読みやすく整える skill（nanaism 作、MIT License）。toshipon-mode の依存として参照する。",
+      "author": { "name": "nanaism", "url": "https://github.com/nanaism" }
     }
   ]
 }

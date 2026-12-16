@@ -6,11 +6,11 @@
 
 このプラグインは、Cursor 向けプラグイン [pstack](https://github.com/cursor/plugins/tree/main/pstack)（Lauren Tan 作、MIT License）を参考に作りました。`toshipon-mode` skill は pstack の `poteto-mode` を、principles や `how`、`why`、`unslop`、`interrogate`、`arena` などのサブ skill は pstack の同名 skill を元にしています。日本語に翻訳したうえで、Claude Code の Agent tool やモデル指定（`opus` / `sonnet` / `haiku`）に合わせて書き換えています。
 
-upstream の変更は定期的に確認して取り込んでいます。最後に取り込んだのは pstack 0.15.43（cursor/plugins `2f87c85`）です。
+upstream の変更は定期的に確認して取り込んでいます。最後に取り込んだのは pstack 0.15.43（cursor/plugins `2f87c85`）です。principles のうち boundary-discipline、explain-the-number、fix-root-causes、minimize-reader-load、model-the-domain、prove-it-works、sequence-verifiable-units の 7 本は、upstream が圧縮した版に、それ以前の版にあった記述（理由、具体例、飛ばしたサインなど）を統合して残しています。upstream の変更を取り込むときは、これらの記述を消さないでください。
 
 pstack 以外にも、次のコンポーネントは外部のリポジトリが元になっています。
 
-- `architect` agent と `verification-loop` skill: [ECC（everything-claude-code）](https://github.com/affaan-m/ECC)（MIT License）
+- `architect`・`planner`・`code-reviewer`・`security-reviewer`・`build-error-resolver`・`refactor-cleaner` agent、`verification-loop`・`strategic-compact` skill、`references/common/security.md`、`references/contexts/`: [ECC（everything-claude-code）](https://github.com/affaan-m/ECC)（MIT License）
 - `web-perf` skill: [cloudflare/skills](https://github.com/cloudflare/skills)（Apache License 2.0）
 - `japanese-tech-writing` skill: [k16shikano の gist](https://gist.github.com/k16shikano/fd287c3133457c4fd8f5601d34aa817d)（Unlicense）
 
@@ -69,6 +69,8 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `web-perf`: Core Web Vitals などの Web パフォーマンスを分析します。
 - `tdd`: テスト駆動開発のガイドラインです。
 - `commit-rules`: コミット規約と変更管理のガイドラインです。
+- `quality`: 設計原則、ハードコーディングの禁止、エラーハンドリングなど、コード品質のガイドラインです。
+- `strategic-compact`: 自動 compaction に任せず、論理的な区切りで手動 `/compact` を提案します。
 - `verification-loop`: PR 前の統合検証（ビルド、型チェック、lint、テスト、セキュリティ）を回します。
 - `create-verification-skill`: 実アプリを起動・操作して証拠を残す、リポジトリ固有の検証 skill（`verify-<app>`）を生成します。
 - `create-formal-verification-skill`: バグの代償が大きくテストが届きにくいコードを形式検証（TLA+ などの model checker、コード上の verifier）し、変更をその性質に照らして確かめるリポジトリ固有の skill を生成します。
@@ -93,10 +95,19 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `insight-discovery`: 記録された摩擦から観測・共通構造・仮説・最小実験の草案を作る agent です。ツールを持たず、採否や順位は決めません。
 - `insight-auditor`: 研究課題の候補を、既存手法で足りないか・問題設定が誤っていないか・反証可能かの 3 点で監査する agent です。
 - `architect`: システムアーキテクト agent です。実装前に並列で設計を探索する用途に使います。
+- `planner`: 複数ファイルにまたがる機能やリファクタリングの実装計画を立てる agent です。
+- `code-reviewer`: 書いたコードを品質・セキュリティ・保守性の観点でレビューする agent です。
+- `security-reviewer`: 入力処理・認証・API・機密データを扱うコードの脆弱性を探して直す agent です。
+- `build-error-resolver`: ビルドや型のエラーを最小の変更で解消する agent です。
+- `refactor-cleaner`: 未使用コードを解析ツールで見つけて安全に削除する agent です。
 
 ### Scripts
 
 - `sync-main-branch.sh`: `/sync-main` コマンドが呼び出す、メインブランチ同期の実処理です。
+
+### Hooks
+
+- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 3,800 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
 
 ## 外部参照している skill（未収録）
 
@@ -112,9 +123,11 @@ APM でインストールした場合は、公開されている取得元があ�
 
 `unslop`、`create-verification-skill`、`e2e-replay` はこのプラグインに収録済みです。
 
+`yomiyasu`（[nanaism/yomiyasu](https://github.com/nanaism/yomiyasu)、MIT License）は、Claude Code の plugin 依存として宣言しています。`/plugin` で `toshipon-mode` を入れると一緒に入り、skill は `yomiyasu:yomiyasu` という名前になります。AI が書いた日本語を書き換えたあと、前後の版で意味が変わっていないかを検査するために使います。中身は同梱せず、`marketplace.json` から取得元のコミットを固定して参照します。`apm.yml` では未宣言です。
+
 ## 注意: skill の二重ロードについて
 
-このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。
+このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
 
 ## 成果物と Harness の継続改善
 
