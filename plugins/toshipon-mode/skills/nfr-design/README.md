@@ -6,7 +6,7 @@
 
 ## 議事録・Confluence・現行構成から始める
 
-`collect → extract → assess → 人の review → 方式設計の run では prepare 前の設計論点探索 → prepare → run` で、原文から承認済み要件を経て設計へ進めます。軽微な文言修正と既決事項の転記では探索を省略します。出典の版・取得時点・owner・hash と、引用に対応する現状・要件・提案・決定を保持します。議事録と記事の値が食い違う場合は、新しい方を勝手に採用せず判断を求めます。
+`collect → extract → assess → 人の review → 方式設計の run では prepare 前の設計論点探索 → prepare → run` で、原文から承認済み要件を経て設計へ進めます。軽微な文言修正と既決事項の転記では探索を省略します。Doc workspace が無いことは、方式の変更に対する探索を省略する理由にしません。出典の版・取得時点・owner・hash と、引用に対応する現状・要件・提案・決定を保持します。議事録と記事の値が食い違う場合は、新しい方を勝手に採用せず判断を求めます。
 
 assess が比べるのは subject・metric・scope・period がすべて一致する主張だけです。名前が違っても同じ制約を扱う主張（例えば「この値は Parameter Store に置く」と「検証に使う値は Parameter Store に置かない」）は、`relate` で関連候補として並べます。候補はモデルの提案であり、assess の合否を変えません。
 
