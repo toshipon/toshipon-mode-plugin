@@ -10,7 +10,7 @@
 
 ## PR feedback からの利用
 
-既存の Doc workspace がない場合も、対象 PR の差分・指摘・関連 ADR に範囲を絞って探索する。REQ ID や台帳がなければ捏造せず、既存の review_findings に論点・根拠・推奨案・反証条件を記録する。Doc workspace の生成や nfr-design 全体の起動は不要。承認済みの設計や要件を変更する必要があれば、既存の承認手順に従い、未承認の変更は実装しない。
+PR feedback では `commands/pr-feedback.md` の対応フロー 3 の手順に従う。Doc workspace の生成や nfr-design 全体の起動は不要。
 
 ## コンテキスト予算
 
