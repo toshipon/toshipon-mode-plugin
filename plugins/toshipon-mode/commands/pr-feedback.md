@@ -99,7 +99,7 @@ git diff HEAD~1
 
 1. **コメント分析**: 優先度別の分類
 2. **記録の開始**: 指摘と修正案をファイルに書く（次節）
-3. **修正計画**: 対応順序の決定
+3. **修正計画**: 対応順序の決定。指摘が未決定の方式設計、要件の矛盾、重大な非機能リスクを示す場合だけ、[Architecture decision discovery](../skills/nfr-design/references/architecture-discovery.md) の PR feedback 向け手順を適用する。重大度ラベルだけで起動せず、関連指摘をまとめて探索し、結果は既存の review_findings に記録する。軽微な修正や既決事項に沿う局所修正では省略する。
 4. **段階的修正**: Critical → High → Medium → Low
 5. **品質確認**: テスト・リント・ビルド
 6. **進捗報告**: 具体的な修正内容の説明
