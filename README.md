@@ -55,6 +55,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `harness-evolution`: 実行記録に繰り返し現れる失敗から Skill・指示・評価の改善候補を作り、現行版と同じ条件で比較して、ローカルのレビュー用提案にします。公開とマージは人の承認が要ります。
 - `insight-discovery`: 作業に残った摩擦・やり直し・失敗から業務をまたぐ共通構造を探し、反証可能な仮説と最小実験を付けた研究課題の候補を最大 3 件出します。独立監査を通し、新規性は調べた範囲でしか述べません。使い方は [専用 README](plugins/toshipon-mode/skills/insight-discovery/README.md) を参照してください。
 - `review-context-recovery`: PR のレビューコメントを 1 件ずつ、もとの意図・懸念・失敗のシナリオ・影響範囲・直し方と代案を出典と revision 付きで説明し、理解を 1 問で確かめて 3 行にまとめます。読み取り専用です。使い方は [専用 README](plugins/toshipon-mode/skills/review-context-recovery/README.md) を参照してください。
+- `understand-pr`: 大きな PR（設計書・IaC・コード）から、目的・Before/After の構成図・障害シナリオ・設計判断と代替案・テスト証拠・未解決事項・全変更ファイルの対応を、commit 固定の根拠リンク付きで 1 枚の自己完結 HTML にします。Reviewer 向けのチェックリストと Author 向けの理解確認クイズを持ちます。読み取り専用です。使い方は [専用 README](plugins/toshipon-mode/skills/understand-pr/README.md) を参照してください。
 - `project-context-explorer`: プロジェクトの entity を metadata だけの索引にし、問いに関係する原資料だけを取りに行って、概要・深掘り・学習用の問い・context packet・ローカルの HTML explorer を出します。読み取り専用です。使い方は [専用 README](plugins/toshipon-mode/skills/project-context-explorer/README.md) を参照してください。
 - `nfr-design`: 議事録・Confluence・現行 AWS 構成から前提と要件を整理し、矛盾・承認・変更の影響を追跡します。承認済み要件から非機能要件定義書と AWS 方式設計書を生成、検証します。使い方は [専用 README](plugins/toshipon-mode/skills/nfr-design/README.md) を参照してください。
 - `toshipon-mode`: 非自明なタスクの標準エントリポイント。playbook を逐語コピーして todolist 化し、principles を適用し、証拠で検証してから完了を宣言します。
@@ -127,7 +128,7 @@ APM でインストールした場合は、公開されている取得元があ�
 
 ## 注意: skill の二重ロードについて
 
-このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
+このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`understand-pr`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
 
 ## 成果物と Harness の継続改善
 
@@ -145,9 +146,11 @@ APM でインストールした場合は、公開されている取得元があ�
 
 ## 文脈の回復
 
-AI のセッションを切り替えたとき、PR のレビューに戻ったとき、大きなプロジェクトに戻ったときに、理解し直すのにかかる時間を短くするための skill が 2 つあります。どちらも読み取り専用で、文書を増やすのではなく、必要な分だけ原資料を取りに行きます。
+AI のセッションを切り替えたとき、PR のレビューに戻ったとき、大きなプロジェクトに戻ったときに、理解し直すのにかかる時間を短くするための skill が 3 つあります。どちらも読み取り専用で、文書を増やすのではなく、必要な分だけ原資料を取りに行きます。
 
 `/toshipon-mode:review-context-recovery <PR 番号>` は、レビューコメントを 1 件ずつ扱います。agent が、もとの意図と今の実装の違い、レビュアーの懸念、失敗のシナリオ、影響範囲、直し方と代案を、ファイル・revision・コメントを引いて説明し、理解を確かめる問いを 1 つ出して、利用者の答えを待ちます。script は、説明の引用が出典のその revision に実在するかを照合し、まとめが記録されるまで次のコメントに進ませません。コメントの resolve、コードの変更、デプロイは行いません。
+
+`/toshipon-mode:understand-pr [PR 番号]` は、レビューの前に PR 全体を理解するためのものです。agent が書いた分析を、script が全変更ファイルの網羅と引用の実在で照合してから、外部通信をしない 1 枚の HTML に描きます。最初の画面で目的・変更・主要リスク・判断すべきことが分かり、構成図の Before/After、障害シナリオによる影響範囲の強調、PR 記載のテストと独立検証の区別、Author 向けのクイズを持ちます。
 
 `/toshipon-mode:project-context-explorer` は、entity の id・種類・1 行の説明・設定の path・出典の locator・revision・hash・関係だけを索引にします。問いが来たら関係を上限付きでたどり、取得手順を返します。理由を書いた出典が無い設定値、食い違う決定、索引を作ったあとに変わった参照は、埋めずに欠落として出します。Overview、Deep Dive、Learning の 3 つの mode があり、新しいセッションに貼る context packet と、通信をしない 1 ファイルの HTML explorer を作れます。sre-harness の Decision / Requirement Registry があれば、決定と要求はそこから取り込みます。
 

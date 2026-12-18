@@ -1,0 +1,1769 @@
+{
+  "schema": "understand-pr/analysis@1",
+  "pr": {
+    "repo": "toshipon/context-atlas",
+    "number": 20,
+    "head": "929e3690bd071b70920a2e071d4fdb1c7bc001fc"
+  },
+  "summary": {
+    "purpose": ".atlas 配下のファイルに、検出した秘密を総当たりで復元できる hash を残さない。秘密そのものは以前から書かないが、その行・文書・語の hash が index・状態・sync ファイルに残っていた。",
+    "change": "秘密が検出された行・文書・語の hash を index・状態・sync から外す。hash の無い evidence は新しい状態 unverifiable として扱い、各コマンドと explorer が表示する。hash を値と誤認する規則を直し、規則の版を上げて次の index を全再構築させる。",
+    "review_decisions": [
+      "d1",
+      "d2",
+      "d5"
+    ]
+  },
+  "claims": [
+    {
+      "id": "c1",
+      "status": "fact",
+      "text": "検出された秘密が載る行を引く evidence は、index に contentHash を持たない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/core/records.go",
+          "lines": [
+            155,
+            155
+          ],
+          "quote": "if e.ContentHash != \"\" {"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            33,
+            33
+          ],
+          "quote": "The index holds no hash of lines a secret was detected in."
+        }
+      ]
+    },
+    {
+      "id": "c2",
+      "status": "fact",
+      "text": "hash を持たない evidence を読み直した結果は、新しい状態 unverifiable になる（fetched でも stale でもない）。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/core/fetch.go",
+          "lines": [
+            39,
+            39
+          ],
+          "quote": "OutcomeUnverifiable = \"unverifiable\""
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/core/fetch.go",
+          "lines": [
+            193,
+            193
+          ],
+          "quote": "outcome = OutcomeUnverifiable"
+        }
+      ]
+    },
+    {
+      "id": "c3",
+      "status": "fact",
+      "text": "リモートの tag が hash のとき、状態と atlas-sync.json には as-of:<revision> を代わりに残す。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/core/adapters.go",
+          "lines": [
+            70,
+            70
+          ],
+          "quote": "return \"as-of:\" + i.Revision"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/cli/sync.go",
+          "lines": [
+            201,
+            201
+          ],
+          "quote": "item.ContentTag = item.KeptTag()"
+        }
+      ]
+    },
+    {
+      "id": "c4",
+      "status": "fact",
+      "text": "worded-value 規則は sha256: と 64 桁の 16 進を値と見なさない。password などの強い語の直後だけは値として扱う。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/pipeline/secretscan.go",
+          "lines": [
+            285,
+            285
+          ],
+          "quote": "strength == 2 && j == i+1"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            68,
+            68
+          ],
+          "quote": "A hash is not a value."
+        }
+      ]
+    },
+    {
+      "id": "c5",
+      "status": "fact",
+      "text": "秘密検出規則のリビジョンを 10 に上げたので、次の atlas index は全再構築になり、理由を表示する。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/pipeline/secretscan.go",
+          "lines": [
+            508,
+            508
+          ],
+          "quote": "const secretRulesRevision = 10"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/cli/update.go",
+          "lines": [
+            174,
+            174
+          ],
+          "quote": "\"the rules secrets are looked for by changed\""
+        }
+      ]
+    },
+    {
+      "id": "c6",
+      "status": "fact",
+      "text": "docs/architecture.md の原則「Evidence は locator・revision・content hash を持つ」に例外を 1 文足した。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/architecture.md",
+          "lines": [
+            88,
+            89
+          ],
+          "quote": "Evidence whose lines hold a detected secret carries no hash (ADR 0189)."
+        }
+      ]
+    },
+    {
+      "id": "c7",
+      "status": "fact",
+      "text": "ADR 0189 は proposed で、owner がまだレビューしていない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            8,
+            8
+          ],
+          "quote": "Status: proposed. The owner has not reviewed this record."
+        }
+      ]
+    },
+    {
+      "id": "c8",
+      "status": "fact",
+      "text": "ADR は、c528db1 時点のこのリポジトリで 14,343 件中 690 件の evidence が hash を失い、その多くは秘密ではない（過検出）と記録している。この分析では再測定していない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            80,
+            80
+          ],
+          "quote": "690 of 14,343 evidence records have no hash"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            81,
+            81
+          ],
+          "quote": "the rules take a line for one that only reads like it"
+        }
+      ]
+    },
+    {
+      "id": "c9",
+      "status": "fact",
+      "text": "秘密と判定された語はリンクを作らないため、15,953 件中 7 件の edge が失われた（ADR の記録）。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            83,
+            83
+          ],
+          "quote": "On this repository 7 of 15,953 edges are gone"
+        }
+      ]
+    },
+    {
+      "id": "c10",
+      "status": "fact",
+      "text": "宣言だけで伏せた値（sensitive・NoEcho）の行と、どの規則も見つけない秘密の行は、引き続き hash が残る（ADR 0015 は open）。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            100,
+            100
+          ],
+          "quote": "Not changed: a value that is withheld for a declaration alone"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/security.md",
+          "lines": [
+            152,
+            153
+          ],
+          "quote": "one is of the line of a value that is withheld for a declaration alone, and of a secret no rule finds."
+        }
+      ]
+    },
+    {
+      "id": "c11",
+      "status": "fact",
+      "text": "atlas ask は、状態のサイズと時刻で同じ文書と分かるときだけ、秘密の行を除いて送る。状態が無い・別ビルドのときは何も送らない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            89,
+            89
+          ],
+          "quote": "`atlas ask` sends nothing of such a text when the state next to the index is missing or of another"
+        }
+      ]
+    },
+    {
+      "id": "c12",
+      "status": "fact",
+      "text": "再処理のコストが増える。書き込みから 3 秒未満の文書は次の実行で再処理され（clone 直後で 532 文書）、全実行は 45 s から 51 s になった（1 回ずつの計測）。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            95,
+            95
+          ],
+          "quote": "written less than 3 seconds before a run"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            98,
+            98
+          ],
+          "quote": "A full run on this repository took 51 s where it took 45 s"
+        }
+      ]
+    },
+    {
+      "id": "c13",
+      "status": "fact",
+      "text": "このビルドより前のビルドは、hash が欠けた index を不正として読まない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            75,
+            75
+          ],
+          "quote": "A build before this one does not read an index in which a hash is absent"
+        }
+      ]
+    },
+    {
+      "id": "c14",
+      "status": "fact",
+      "text": "PR 本文は go test の全パッケージ成功を記載している。",
+      "evidence": [
+        {
+          "source": "pr-body",
+          "quote": "go test ./...: 42 of 42 packages with tests ok"
+        }
+      ]
+    },
+    {
+      "id": "c15",
+      "status": "fact",
+      "text": "pnpm check と pnpm e2e は最終コミットではなく、その 1 つ前（Go のテスト 1 ファイルだけ違う）で実行したと PR 本文に書かれている。",
+      "evidence": [
+        {
+          "source": "pr-body",
+          "quote": "ran on the commit before its last amendment, which changed one Go test file only"
+        }
+      ]
+    },
+    {
+      "id": "c16",
+      "status": "fact",
+      "text": "収集時点で head の CI（go・check・e2e）は成功している。",
+      "evidence": [
+        {
+          "source": "check",
+          "name": "go"
+        },
+        {
+          "source": "check",
+          "name": "check"
+        },
+        {
+          "source": "check",
+          "name": "e2e"
+        }
+      ]
+    },
+    {
+      "id": "c17",
+      "status": "inference",
+      "text": "旧ビルドへ戻す場合、旧ビルドは新しい index を読めないため、旧ビルドで index を全再構築する必要がある。PR と ADR に手順の記載はない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            75,
+            75
+          ],
+          "quote": "A build before this one does not read an index in which a hash is absent"
+        }
+      ]
+    },
+    {
+      "id": "c18",
+      "status": "fact",
+      "text": "run は、抽出器と run のどちらかの hash が空なら evidence_mismatch で弾かず、run 側の hash を採る。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/pipeline/pipeline.go",
+          "lines": [
+            703,
+            703
+          ],
+          "quote": "hash != record.ContentHash && hash != \"\" && record.ContentHash != \"\""
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/pipeline/pipeline.go",
+          "lines": [
+            707,
+            707
+          ],
+          "quote": "record.ContentHash = hash"
+        }
+      ]
+    },
+    {
+      "id": "c19",
+      "status": "inference",
+      "text": "c18 により、秘密を含む文書については抽出器が誤った hash を述べても弾かれない。run 側の値で上書きされるので index は正しくなるが、抽出器の不具合は見えにくくなる。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/pipeline/pipeline.go",
+          "lines": [
+            703,
+            703
+          ],
+          "quote": "hash != record.ContentHash && hash != \"\" && record.ContentHash != \"\""
+        }
+      ]
+    },
+    {
+      "id": "c20",
+      "status": "fact",
+      "text": "explorer と inspect は、hash の無い evidence に unverifiable を付けて表示する。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "packages/explorer/src/views/common.ts",
+          "lines": [
+            108,
+            108
+          ],
+          "quote": "evidence.unverifiable === true &&"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/query/inspect.go",
+          "lines": [
+            48,
+            48
+          ],
+          "quote": "jsonx.Member{Key: \"unverifiable\", Value: true}"
+        }
+      ]
+    },
+    {
+      "id": "c21",
+      "status": "fact",
+      "text": "atlas doctor の index-secrets 失敗は、状態が保持する定数名・行・hash の組の hash を、worded-value 規則が値と誤認したことが原因だった。",
+      "evidence": [
+        {
+          "source": "pr-body",
+          "quote": "took the hash for a value"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            26,
+            26
+          ],
+          "quote": "`atlas doctor` failed `index-secrets` on this repository, with no secret in it."
+        }
+      ]
+    },
+    {
+      "id": "c22",
+      "status": "fact",
+      "text": "行の残りを知る者は、短い秘密を hash と一致するまで総当たりできる。これがこの変更の動機である。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            22,
+            23
+          ],
+          "quote": "Whoever knows the rest of a line can try values for a short secret until one hashes to it"
+        }
+      ]
+    },
+    {
+      "id": "c23",
+      "status": "fact",
+      "text": "snapshot の keyed hash の鍵は .atlas に置かれ、commit ID（メッセージを含む hash）も保持される。これらは変更していない。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            104,
+            104
+          ],
+          "quote": "The ID of a commit is kept"
+        },
+        {
+          "source": "file",
+          "side": "head",
+          "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+          "lines": [
+            105,
+            105
+          ],
+          "quote": "A snapshot holds keyed hashes, and the key is in `.atlas`"
+        }
+      ]
+    },
+    {
+      "id": "c24",
+      "status": "fact",
+      "text": "主テスト TestNoFileOfAtlasHoldsAHashOfASecret は、架空の秘密を各形式で index し、.atlas 配下の全ファイルに秘密・行範囲の hash・語の hash が無いことを確かめる。",
+      "evidence": [
+        {
+          "source": "file",
+          "side": "head",
+          "path": "internal/cli/cli_secret_hashes_test.go",
+          "lines": [
+            118,
+            118
+          ],
+          "quote": "func TestNoFileOfAtlasHoldsAHashOfASecret(t *testing.T) {"
+        },
+        {
+          "source": "pr-body",
+          "quote": "looks in every file under `.atlas` for each secret, the hash of every range of lines holding it, and the hash of the word"
+        }
+      ]
+    },
+    {
+      "id": "c25",
+      "status": "fact",
+      "text": "テスト用の記録済み出力（parity・golden）は再生成され、PR 本文は旧新の差分が hash の欠落だけだと述べている。",
+      "evidence": [
+        {
+          "source": "pr-body",
+          "quote": "they differ only in absent hashes"
+        }
+      ]
+    },
+    {
+      "id": "c26",
+      "status": "fact",
+      "text": "移行中は、次の atlas index までの間 atlas doctor が secret-rules で失敗し、実行すべきコマンドを示す。旧 index はそのまま読める。",
+      "evidence": [
+        {
+          "source": "pr-body",
+          "quote": "until then `doctor` fails `secret-rules` and names the command"
+        },
+        {
+          "source": "pr-body",
+          "quote": "an old index is still read"
+        }
+      ]
+    },
+    {
+      "id": "c27",
+      "status": "unknown",
+      "text": "後続 PR #21 との関係（範囲の分担）はこの PR の材料からは確かめられない。この分析は #20 の head 929e369 だけを対象にする。",
+      "evidence": [],
+      "searched": "PR #20 の本文・コメント（0 件）・ADR 0189。#21 は材料に含めていない"
+    }
+  ],
+  "risks": [
+    {
+      "id": "r1",
+      "severity": "medium",
+      "title": "未検出の秘密と宣言だけで伏せた値の行には hash が残る",
+      "detail": "この PR が守るのは規則が見つけた秘密だけ。規則に掛からない秘密と、sensitive・NoEcho の宣言だけで伏せた値の行 hash は残り、総当たりの対象のまま（ADR 0015 は open）。",
+      "claims": [
+        "c10",
+        "c22"
+      ]
+    },
+    {
+      "id": "r2",
+      "severity": "medium",
+      "title": "過検出で 4.8% の evidence が検証不能になる",
+      "detail": "690 / 14,343 件が hash を失い、変更を hash で検知できなくなる。多くは秘密ではない行。status --changes はサイズと時刻で補う。",
+      "claims": [
+        "c8",
+        "c2"
+      ]
+    },
+    {
+      "id": "r3",
+      "severity": "medium",
+      "title": "旧ビルドへのロールバックで index を読めない",
+      "detail": "旧ビルドは hash 欠落の index を不正と判断する。戻すときは旧ビルドで index を作り直す必要があるが、手順は書かれていない。",
+      "claims": [
+        "c13",
+        "c17"
+      ]
+    },
+    {
+      "id": "r4",
+      "severity": "medium",
+      "title": "architecture.md の原則変更が owner 未レビュー",
+      "detail": "ADR 0189 は proposed。原則の 1 文に例外を足す判断はレビューで決める必要がある。",
+      "claims": [
+        "c6",
+        "c7"
+      ]
+    },
+    {
+      "id": "r5",
+      "severity": "low",
+      "title": "再処理と実行時間の増加",
+      "detail": "全実行 45 s → 51 s（1 回ずつの計測）。clone 直後の 2 回目は 532 文書を再処理。秘密を含む drive 文書は毎回再ダウンロード。",
+      "claims": [
+        "c12"
+      ]
+    },
+    {
+      "id": "r6",
+      "severity": "low",
+      "title": "抽出器の hash 誤りが秘密の文書では見えにくくなる",
+      "detail": "evidence_mismatch の検査が、どちらかの hash が空のときは働かない（推論）。",
+      "claims": [
+        "c18",
+        "c19"
+      ]
+    },
+    {
+      "id": "r7",
+      "severity": "low",
+      "title": "7 件の edge が失われる",
+      "detail": "秘密と誤判定された語はリンクを作らない。fixture の edge は変わらない。",
+      "claims": [
+        "c9"
+      ]
+    }
+  ],
+  "decisions": [
+    {
+      "id": "d1",
+      "title": "秘密が検出された行・文書・語の hash を持たない",
+      "chosen": "hash を削除し、その evidence は hash による検証を諦める。",
+      "why": "行の残りが分かれば短い秘密は hash から総当たりできるため。index の形式は変えずに済む。",
+      "alternatives": [
+        {
+          "option": "keyed hash（HMAC）に替える",
+          "tradeoff": "検証は続けられるが index 形式の変更が要り、鍵の置き場所の問題が残る（ADR 0015 で open）。snapshot は既にこの方式で、鍵は .atlas にある。"
+        },
+        {
+          "option": "全 evidence の hash をやめる",
+          "tradeoff": "秘密の有無に依らず安全だが、全件で変化検知を失う。"
+        },
+        {
+          "option": "現状維持",
+          "tradeoff": "検証は全件続くが、検出済みの秘密が総当たりの対象に残る。"
+        }
+      ],
+      "claims": [
+        "c1",
+        "c22",
+        "c23"
+      ]
+    },
+    {
+      "id": "d2",
+      "title": "検証できない evidence を独立した状態 unverifiable にする",
+      "chosen": "fetched・stale と別の unverifiable を返し、verified に数えない。",
+      "why": "hash が無いのに fetched と言えば検証済みと誤解させ、stale と言えば誤警報になるため。",
+      "alternatives": [
+        {
+          "option": "fetched 扱い",
+          "tradeoff": "実装は小さいが、検証していないものを検証済みと数える。"
+        },
+        {
+          "option": "stale 扱い",
+          "tradeoff": "安全側だが、毎回変更ありと誤報し、利用者が警告を無視するようになる。"
+        }
+      ],
+      "claims": [
+        "c2",
+        "c20"
+      ]
+    },
+    {
+      "id": "d3",
+      "title": "hash の tag を as-of:<revision> に置き換える",
+      "chosen": "秘密を含む・未読の項目は revision を tag にする。",
+      "why": "tag を消すと毎回新規として読み直すことになるため。revision は本文の hash ではない。",
+      "alternatives": [
+        {
+          "option": "tag を持たない",
+          "tradeoff": "安全だが、毎回全件を読み直す。"
+        }
+      ],
+      "claims": [
+        "c3"
+      ]
+    },
+    {
+      "id": "d4",
+      "title": "sha256: の hash を値と見なさない（強い語の直後を除く）",
+      "chosen": "規則の側で hash を除外し、パスの除外は設けない。",
+      "why": "誤検出を消しつつ、password の直後に置かれた hash 化パスワードは引き続き検出するため。",
+      "alternatives": [
+        {
+          "option": "状態ファイルのパスを検査対象から外す",
+          "tradeoff": "簡単だが、そのファイルに本物の秘密が入っても見逃す。"
+        }
+      ],
+      "claims": [
+        "c4",
+        "c21"
+      ]
+    },
+    {
+      "id": "d5",
+      "title": "規則の版を上げ、次の atlas index で全再構築させる",
+      "chosen": "旧 index は読めるまま、doctor が secret-rules で失敗して再構築を促す。",
+      "why": "古い index に残った hash を確実に消すには全再構築が要るため。",
+      "alternatives": [
+        {
+          "option": "読み込み時に hash だけ消す移行",
+          "tradeoff": "再構築は不要だが、どの行に秘密があるかは本文を読み直さないと決まらない。"
+        }
+      ],
+      "claims": [
+        "c5",
+        "c26",
+        "c13"
+      ]
+    }
+  ],
+  "diagram": {
+    "nodes": [
+      {
+        "id": "src",
+        "label": "ソース文書（repo・tracker・wiki・drive）",
+        "kind": "external",
+        "layer": 0,
+        "status": "same",
+        "detail": "index の材料。tracker と wiki は本文の hash を tag にして一覧を返す。",
+        "claims": [
+          "c3"
+        ]
+      },
+      {
+        "id": "rules",
+        "label": "秘密検出の規則（revision 10）",
+        "kind": "control",
+        "layer": 1,
+        "status": "changed",
+        "detail": "secretIn が文書全体と各行を判定する。sha256: の hash を値と見なさないよう worded-value を直し、規則リビジョンを上げた。",
+        "claims": [
+          "c4",
+          "c5",
+          "c21"
+        ]
+      },
+      {
+        "id": "evidence",
+        "label": "Evidence レコード（atlas-index.json）",
+        "kind": "data",
+        "layer": 2,
+        "status": "changed",
+        "detail": "Before: 常に contentHash（行の SHA-256）を持つ。After: 秘密が検出された行では contentHash が無い。",
+        "claims": [
+          "c1",
+          "c6",
+          "c8"
+        ]
+      },
+      {
+        "id": "state",
+        "label": "前回の状態（atlas-state.jsonl）",
+        "kind": "data",
+        "layer": 2,
+        "status": "changed",
+        "detail": "Before: 文書・行・語の hash を保持。After: 秘密の文書ではそれらの hash を持たず、作ったものだけ残す。",
+        "claims": [
+          "c1",
+          "c10"
+        ]
+      },
+      {
+        "id": "sync",
+        "label": "リモートの tag（atlas-sync.json）",
+        "kind": "data",
+        "layer": 2,
+        "status": "changed",
+        "detail": "Before: 本文の hash を tag に保持。After: 秘密を含む・未読の項目は as-of:<revision> を保持。",
+        "claims": [
+          "c3"
+        ]
+      },
+      {
+        "id": "verify",
+        "label": "読み直しと検証（status --verify・FetchEvidence）",
+        "kind": "component",
+        "layer": 3,
+        "status": "changed",
+        "detail": "hash が空の evidence は fetched でも stale でもなく unverifiable を返す。verified には数えない。",
+        "claims": [
+          "c2"
+        ]
+      },
+      {
+        "id": "unverifiable",
+        "label": "unverifiable 状態",
+        "kind": "control",
+        "layer": 3,
+        "status": "added",
+        "detail": "新しい結果。変化を hash で判定できないことを明示する。",
+        "claims": [
+          "c2",
+          "c20"
+        ]
+      },
+      {
+        "id": "views",
+        "label": "explorer・inspect・context",
+        "kind": "component",
+        "layer": 4,
+        "status": "changed",
+        "detail": "unverifiable を locator の横に表示する。",
+        "claims": [
+          "c20"
+        ]
+      },
+      {
+        "id": "ask",
+        "label": "atlas ask",
+        "kind": "component",
+        "layer": 4,
+        "status": "changed",
+        "detail": "サイズと時刻で同一文書と分かるときだけ、秘密の行を除いて送る。",
+        "claims": [
+          "c11"
+        ]
+      },
+      {
+        "id": "doctor",
+        "label": "atlas doctor（index-secrets・secret-rules）",
+        "kind": "component",
+        "layer": 4,
+        "status": "changed",
+        "detail": "誤検出を解消。規則が変わった index には secret-rules で失敗し、実行するコマンドを示す。",
+        "claims": [
+          "c21",
+          "c26"
+        ]
+      },
+      {
+        "id": "old",
+        "label": "旧ビルド",
+        "kind": "actor",
+        "layer": 4,
+        "status": "same",
+        "detail": "hash が欠けた index を不正として読まない。",
+        "claims": [
+          "c13",
+          "c17"
+        ]
+      },
+      {
+        "id": "attacker",
+        "label": ".atlas を読める第三者",
+        "kind": "actor",
+        "layer": 3,
+        "status": "same",
+        "detail": "誤コミットやバックアップ経由で .atlas を読んだ者。行の残りを知れば短い秘密を総当たりできる。",
+        "claims": [
+          "c22",
+          "c23"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "src",
+        "to": "rules",
+        "label": "本文を判定",
+        "status": "same"
+      },
+      {
+        "from": "rules",
+        "to": "evidence",
+        "label": "秘密の行は hash なし",
+        "status": "changed"
+      },
+      {
+        "from": "rules",
+        "to": "state",
+        "label": "秘密の文書は hash なし",
+        "status": "changed"
+      },
+      {
+        "from": "src",
+        "to": "sync",
+        "label": "tag",
+        "status": "changed"
+      },
+      {
+        "from": "evidence",
+        "to": "verify",
+        "label": "読み直し",
+        "status": "same"
+      },
+      {
+        "from": "verify",
+        "to": "unverifiable",
+        "label": "hash が空",
+        "status": "added"
+      },
+      {
+        "from": "unverifiable",
+        "to": "views",
+        "label": "表示",
+        "status": "added"
+      },
+      {
+        "from": "state",
+        "to": "ask",
+        "label": "サイズと時刻",
+        "status": "changed"
+      },
+      {
+        "from": "evidence",
+        "to": "doctor",
+        "label": "規則の版",
+        "status": "changed"
+      },
+      {
+        "from": "evidence",
+        "to": "old",
+        "label": "読めない",
+        "status": "added"
+      },
+      {
+        "from": "attacker",
+        "to": "evidence",
+        "label": "hash から総当たり",
+        "status": "removed"
+      },
+      {
+        "from": "attacker",
+        "to": "state",
+        "label": "語の hash から総当たり",
+        "status": "removed"
+      }
+    ]
+  },
+  "scenarios": [
+    {
+      "id": "s1",
+      "title": ".atlas が漏れた（誤コミット・バックアップ）",
+      "trigger": ".atlas 配下のファイルを第三者が読む。",
+      "before": "検出済みの秘密の行・語の hash から、短い秘密を総当たりで復元できる。",
+      "after": "検出済みの秘密については手掛かりが残らない。未検出の秘密・宣言だけで伏せた値・snapshot の鍵は残る。",
+      "affected": [
+        "evidence",
+        "state",
+        "sync",
+        "attacker"
+      ],
+      "claims": [
+        "c1",
+        "c3",
+        "c10",
+        "c23"
+      ]
+    },
+    {
+      "id": "s2",
+      "title": "秘密を含む文書が書き換えられた",
+      "trigger": "引用元の行が変わった後に status --verify を実行する。",
+      "before": "hash の比較で stale と判定できる。",
+      "after": "unverifiable と表示される。status --changes がサイズと時刻で変化の有無を補う。",
+      "affected": [
+        "verify",
+        "unverifiable",
+        "views"
+      ],
+      "claims": [
+        "c2",
+        "c20"
+      ]
+    },
+    {
+      "id": "s3",
+      "title": "旧ビルドにロールバックした",
+      "trigger": "このビルドで index を作った後、前の版の atlas を使う。",
+      "before": "（該当なし）",
+      "after": "旧ビルドは index を不正として読まない。旧ビルドで全再構築が要る（推論）。",
+      "affected": [
+        "evidence",
+        "old"
+      ],
+      "claims": [
+        "c13",
+        "c17"
+      ]
+    },
+    {
+      "id": "s4",
+      "title": "秘密でない行が秘密と誤判定された",
+      "trigger": "規則が名前と値のように読める行を検出する。",
+      "before": "hash は残り、検証できる。",
+      "after": "その evidence は検証不能になり、語はリンクを作らない。690 件・7 edge が該当。",
+      "affected": [
+        "rules",
+        "evidence",
+        "verify"
+      ],
+      "claims": [
+        "c8",
+        "c9"
+      ]
+    },
+    {
+      "id": "s5",
+      "title": "clone 直後に 2 回実行した",
+      "trigger": "書き込みから 3 秒未満の文書を含む状態で atlas index を繰り返す。",
+      "before": "hash で同一と分かり再処理しない。",
+      "after": "tag も hash も無いため、2 回目に再処理される（532 文書）。3 回目には収まる。",
+      "affected": [
+        "state",
+        "sync"
+      ],
+      "claims": [
+        "c12"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "id": "t1",
+      "kind": "claimed",
+      "title": "go test ./...（PR 記載）",
+      "result": "42 / 42 パッケージ成功",
+      "claims": [
+        "c14"
+      ]
+    },
+    {
+      "id": "t2",
+      "kind": "claimed",
+      "title": "pnpm check・pnpm e2e（PR 記載）",
+      "result": "541・178 件成功。ただし最終コミットの 1 つ前で実行",
+      "claims": [
+        "c15"
+      ]
+    },
+    {
+      "id": "t3",
+      "kind": "claimed",
+      "title": "CI（GitHub Actions）",
+      "result": "go・check・e2e が success（再実行はしていない）",
+      "claims": [
+        "c16"
+      ]
+    },
+    {
+      "id": "t4",
+      "kind": "independent",
+      "title": "主要テストを head で再実行",
+      "command": "go test ./internal/core -run 'TestEvidenceWithoutAHashIsNotVerified|TestKeptTag'; go test ./internal/pipeline -run Secret; go test ./internal/cli -run 'TestNoFileOfAtlasHoldsAHashOfASecret|TestAskSendsNoLineThatOnlyItsDocumentShowsToHoldASecret'",
+      "result": "4 テストと pipeline の Secret 系がすべて PASS（go1.26.0 darwin/arm64）。base で失敗することは確かめていない。",
+      "ran_at": "2026-12-18T01:53:29Z @ 929e369",
+      "claims": [
+        "c24",
+        "c2",
+        "c3"
+      ]
+    },
+    {
+      "id": "t5",
+      "kind": "claimed",
+      "title": "旧新 index の比較（PR 記載）",
+      "result": "250 の生成プロジェクト・全 fixture・参照コミットで差分は hash の欠落だけ",
+      "claims": [
+        "c25"
+      ]
+    }
+  ],
+  "migration": {
+    "forward": "新ビルドの最初の atlas index が規則の版の変更を理由に全再構築する。それまでは atlas doctor が secret-rules で失敗し、実行するコマンドを示す。旧 index はその間も読める。atlas-sync.json の hash の tag は atlas index が取り除く。",
+    "rollback": "旧ビルドは hash の欠けた index を読まない。戻すときは旧ビルドで index を全再構築する（推論・手順は PR に無い）。",
+    "claims": [
+      "c5",
+      "c26",
+      "c13",
+      "c17"
+    ]
+  },
+  "iac": {
+    "applies": false,
+    "reason": "Go・TypeScript のアプリと文書・テストデータの変更で、IAM・ネットワーク・クラウド資源の定義は含まない（変更ファイル 64 件で確認）。"
+  },
+  "open_items": [
+    {
+      "id": "o1",
+      "title": "architecture.md の原則に例外を足すか",
+      "detail": "ADR 0189 は proposed。owner が承認するまで、原則の 1 文の変更は未確定。",
+      "owner": "リポジトリ owner",
+      "claims": [
+        "c6",
+        "c7"
+      ]
+    },
+    {
+      "id": "o2",
+      "title": "宣言だけで伏せた値の行 hash をどうするか",
+      "detail": "ADR 0015（keyed hash）が open のまま。この PR の範囲外として残っている。",
+      "owner": "リポジトリ owner",
+      "claims": [
+        "c10"
+      ]
+    },
+    {
+      "id": "o3",
+      "title": "過検出 690 件を許容するか",
+      "detail": "規則は意図して過検出する（ADR 0099）。検証不能の比率が運用上許容できるかは書かれていない。",
+      "claims": [
+        "c8"
+      ]
+    },
+    {
+      "id": "o4",
+      "title": "pnpm の結果が最終コミットに対するものでない",
+      "detail": "最終の修正は Go のテスト 1 ファイルだけと書かれており影響は小さいと読めるが、head での実行結果は CI の check・e2e だけ。",
+      "claims": [
+        "c15",
+        "c16"
+      ]
+    },
+    {
+      "id": "o5",
+      "title": "後続 PR #21 とは別に読む",
+      "detail": "#21 は文字だけの秘密を扱う後続の変更。この HTML は #20 の head 929e369 だけを説明する。",
+      "claims": [
+        "c27"
+      ]
+    }
+  ],
+  "checklist": [
+    {
+      "id": "k1",
+      "text": "ADR 0189 の決定 1〜6 が差分のどこで実装されているかを、根拠リンクで 1 つずつ確かめた",
+      "refs": [
+        "d1",
+        "d2",
+        "d3",
+        "d4",
+        "d5"
+      ]
+    },
+    {
+      "id": "k2",
+      "text": "unverifiable が verified に数えられないことを、テストか実装で確かめた",
+      "refs": [
+        "c2",
+        "t4"
+      ]
+    },
+    {
+      "id": "k3",
+      "text": "残存リスク（未検出の秘密・宣言だけで伏せた値・snapshot の鍵）を受け入れるか判断した",
+      "refs": [
+        "r1",
+        "o2",
+        "s1"
+      ]
+    },
+    {
+      "id": "k4",
+      "text": "ロールバック時に index の再構築が要ることを、利用者向けに書くか判断した",
+      "refs": [
+        "r3",
+        "s3"
+      ]
+    },
+    {
+      "id": "k5",
+      "text": "architecture.md の原則変更を承認するか判断した",
+      "refs": [
+        "o1",
+        "r4"
+      ]
+    },
+    {
+      "id": "k6",
+      "text": "pnpm の結果が head でないことを許容するか判断した",
+      "refs": [
+        "o4",
+        "t2"
+      ]
+    },
+    {
+      "id": "k7",
+      "text": "説明の無い変更ファイル（全ファイル表の赤い行）を差分で確かめた",
+      "refs": [
+        "c25"
+      ]
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "kind": "explain",
+      "question": "秘密そのものは書いていないのに、なぜ hash が問題なのか。この PR は何を消し、何を残したか。自分の言葉で説明する。",
+      "rationale": "動機・範囲・残存リスクの 3 点を言えれば、レビューで受け入れ判断ができる。",
+      "claims": [
+        "c22",
+        "c1",
+        "c10"
+      ],
+      "rubric": [
+        {
+          "point": "行の残りを知っていれば、短い秘密を hash と一致するまで総当たりできる",
+          "if_missing": "hash が危険な理由（動機）が抜けている。ADR 0189 の Context を読む。",
+          "claims": [
+            "c22"
+          ]
+        },
+        {
+          "point": "検出された秘密の行・文書・語の hash を index・状態・sync から外した",
+          "if_missing": "対象が index だけでなく状態と sync にも及ぶ点が抜けている。",
+          "claims": [
+            "c1",
+            "c3"
+          ]
+        },
+        {
+          "point": "未検出の秘密と、宣言だけで伏せた値の行 hash は残る",
+          "if_missing": "残存リスクが抜けている。レビューで受け入れ判断が要る点。",
+          "claims": [
+            "c10"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "q2",
+      "kind": "choice",
+      "question": "秘密が検出された行を引く evidence を、atlas status --verify で読み直した。結果はどれか。",
+      "rationale": "hash が無いので変化を判定できず、fetched とも stale とも言えない。",
+      "claims": [
+        "c2"
+      ],
+      "choices": [
+        {
+          "text": "fetched（検証済み）",
+          "correct": false,
+          "feedback": "hash が無いので一致を確かめられない。検証済みに数えると誤解を生む。"
+        },
+        {
+          "text": "stale（変更あり）",
+          "correct": false,
+          "feedback": "変化したかどうかは hash では分からない。stale にすると毎回誤報になる。"
+        },
+        {
+          "text": "unverifiable（検証不能）",
+          "correct": true,
+          "feedback": "そのとおり。新しい結果で、verified には数えない。"
+        },
+        {
+          "text": "inaccessible（読めない）",
+          "correct": false,
+          "feedback": "本文は読めている。読めないのではなく、比較できない。"
+        }
+      ]
+    },
+    {
+      "id": "q3",
+      "kind": "choice",
+      "question": "このビルドで index を作った後、障害で 1 つ前のビルドに戻した。何が起きるか。",
+      "rationale": "旧ビルドは hash の欠けた index を不正として読まない。",
+      "claims": [
+        "c13",
+        "c17"
+      ],
+      "choices": [
+        {
+          "text": "旧ビルドは index を不正として読まない。旧ビルドで作り直す必要がある",
+          "correct": true,
+          "feedback": "そのとおり。ロールバック手順に index の再構築を含める必要がある（推論）。"
+        },
+        {
+          "text": "旧ビルドはそのまま読み、hash の無い evidence を stale と扱う",
+          "correct": false,
+          "feedback": "ADR は、旧ビルドは hash の欠けた index を読まないと書いている。"
+        },
+        {
+          "text": "doctor が secret-rules で失敗するだけで、ほかは動く",
+          "correct": false,
+          "feedback": "secret-rules の失敗は、新ビルドで古い規則の index を読むときの話。向きが逆。"
+        }
+      ]
+    },
+    {
+      "id": "q4",
+      "kind": "choice",
+      "question": "この PR の前、秘密の無いこのリポジトリで atlas doctor の index-secrets が失敗していた。原因はどれか。",
+      "rationale": "状態が持つ [定数名, 行, sha256:…] の hash を、worded-value 規則が key の近くの値と誤認した。",
+      "claims": [
+        "c21",
+        "c4"
+      ],
+      "choices": [
+        {
+          "text": "リポジトリに本物の秘密が含まれていた",
+          "correct": false,
+          "feedback": "ADR は、秘密は無かったと書いている。"
+        },
+        {
+          "text": "状態に残った hash を、規則が key の近くの値と誤認した",
+          "correct": true,
+          "feedback": "そのとおり。d4 で hash を値と見なさないよう直した。"
+        },
+        {
+          "text": "index の schema が古かった",
+          "correct": false,
+          "feedback": "schema ではなく、検出規則の誤検出が原因。"
+        }
+      ]
+    }
+  ],
+  "files": [
+    {
+      "path": "docs/adr/0188-a-document-with-a-secret-is-not-new-in-every-run.md",
+      "role": "ADR 0188 に「0189 が変える」と 1 文追記",
+      "covered_by": [
+        "c3"
+      ]
+    },
+    {
+      "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+      "role": "決定の記録（ADR 0189・proposed）",
+      "covered_by": [
+        "d1",
+        "d2",
+        "d3",
+        "d4",
+        "d5"
+      ]
+    },
+    {
+      "path": "docs/architecture.md",
+      "role": "原則の 1 文に例外を追記",
+      "covered_by": [
+        "c6",
+        "o1"
+      ]
+    },
+    {
+      "path": "docs/explorer-contract.md",
+      "role": "explorer の契約に unverifiable を追記",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "docs/security.md",
+      "role": "脅威表と既知の穴を更新",
+      "covered_by": [
+        "c10",
+        "r1"
+      ]
+    },
+    {
+      "path": "internal/cli/ask.go",
+      "role": "ask: 状態で同一性を確かめ秘密の行を除く",
+      "covered_by": [
+        "c11"
+      ]
+    },
+    {
+      "path": "internal/cli/cli_agent_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "既存テストの追従（差分 3 行）。内容は精査していない"
+    },
+    {
+      "path": "internal/cli/cli_ask_parts_test.go",
+      "role": "ask が秘密の行を送らないテスト",
+      "covered_by": [
+        "c11",
+        "t4"
+      ]
+    },
+    {
+      "path": "internal/cli/cli_doctor_grades_test.go",
+      "role": "doctor の判定のテスト",
+      "covered_by": [
+        "c21",
+        "c26"
+      ]
+    },
+    {
+      "path": "internal/cli/cli_package_role_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "最後の amend で変えた Go テスト（PR 本文）。内容は精査していない"
+    },
+    {
+      "path": "internal/cli/cli_secret_hashes_test.go",
+      "role": "主テスト（.atlas に秘密の hash が無いこと）",
+      "covered_by": [
+        "c24",
+        "t4"
+      ]
+    },
+    {
+      "path": "internal/cli/cli_value_changes_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "値の変化を報告しなくなった件で変えた既存テスト（PR 本文）。内容は精査していない"
+    },
+    {
+      "path": "internal/cli/cli_withheld_documents_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "既存テストの追従。内容は精査していない"
+    },
+    {
+      "path": "internal/cli/commands.go",
+      "role": "status・doctor の表示と判定",
+      "covered_by": [
+        "c2",
+        "c26"
+      ]
+    },
+    {
+      "path": "internal/cli/explore.go",
+      "role": "explore: unverifiable の引用を withheld に",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "internal/cli/impactleft.go",
+      "role": "impact: unverifiable も本文取得の成功として扱う",
+      "covered_by": [
+        "c2"
+      ]
+    },
+    {
+      "path": "internal/cli/japanese.go",
+      "role": "新しいメッセージの日本語訳",
+      "covered_by": [
+        "c5"
+      ]
+    },
+    {
+      "path": "internal/cli/japanese_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "翻訳テストの追従。内容は精査していない"
+    },
+    {
+      "path": "internal/cli/self_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "既存テストの追従。内容は精査していない"
+    },
+    {
+      "path": "internal/cli/snapshot.go",
+      "role": "snapshot で unverifiable を数える",
+      "covered_by": [
+        "c2"
+      ]
+    },
+    {
+      "path": "internal/cli/summarize.go",
+      "role": "summarize が hash の無い本文を送らない",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/cli/sync.go",
+      "role": "sync: hash の tag を as-of に置換",
+      "covered_by": [
+        "c3"
+      ]
+    },
+    {
+      "path": "internal/cli/update.go",
+      "role": "update: 規則変更で全再構築・旧 tag を除去",
+      "covered_by": [
+        "c5",
+        "c26"
+      ]
+    },
+    {
+      "path": "internal/cli/words.go",
+      "role": "検索語: hash の無い evidence は語を保持しない",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/core/adapters.go",
+      "role": "KeptTag の追加",
+      "covered_by": [
+        "c3"
+      ]
+    },
+    {
+      "path": "internal/core/fetch.go",
+      "role": "unverifiable の判定",
+      "covered_by": [
+        "c2"
+      ]
+    },
+    {
+      "path": "internal/core/fetch_test.go",
+      "role": "unverifiable と KeptTag のテスト",
+      "covered_by": [
+        "c2",
+        "c3",
+        "t4"
+      ]
+    },
+    {
+      "path": "internal/core/records.go",
+      "role": "contentHash を空のとき出力しない",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/core/schema.go",
+      "role": "contentHash を任意項目に",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/domainlibrary/library.go",
+      "role": "linker: 空の hash を有効として読む",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/domaintracker/tracker.go",
+      "role": "linker: 空の hash を有効として読む",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/explorerpage/explorer.template.html",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "explorer のページ雛形。表示の変更と推測するが精査していない"
+    },
+    {
+      "path": "internal/integration/reasons_conformance_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "既存テストの追従。内容は精査していない"
+    },
+    {
+      "path": "internal/pipeline/memory.go",
+      "role": "状態に残す hash と tag",
+      "covered_by": [
+        "c1",
+        "c3"
+      ]
+    },
+    {
+      "path": "internal/pipeline/memory_test.go",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "既存テストの追従。内容は精査していない"
+    },
+    {
+      "path": "internal/pipeline/namedblock.go",
+      "role": "名前で秘密と分かる変数の既定値を検出（新規）",
+      "covered_by": [
+        "c1",
+        "rules"
+      ]
+    },
+    {
+      "path": "internal/pipeline/pipeline.go",
+      "role": "run: 秘密の判定を 1 回に・hash の採否",
+      "covered_by": [
+        "c18",
+        "c19"
+      ]
+    },
+    {
+      "path": "internal/pipeline/secretscan.go",
+      "role": "規則: hash を値と見なさない・版 10",
+      "covered_by": [
+        "c4",
+        "c5"
+      ]
+    },
+    {
+      "path": "internal/pipeline/secretscan_test.go",
+      "role": "規則のテスト",
+      "covered_by": [
+        "c4"
+      ]
+    },
+    {
+      "path": "internal/pipeline/secrettext.go",
+      "role": "文書単位の秘密の位置と hash の扱い（新規）",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "internal/pipeline/secrettext_test.go",
+      "role": "secrettext のテスト",
+      "covered_by": [
+        "t4"
+      ]
+    },
+    {
+      "path": "internal/query/explorer_document.go",
+      "role": "explorer の文書に unverifiable を付与",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "internal/query/inspect.go",
+      "role": "inspect に unverifiable を表示",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "internal/query/values.go",
+      "role": "値の変化の判定（hash の無い行）",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "packages/explorer/src/context.ts",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "explorer の context 表示。精査していない"
+    },
+    {
+      "path": "packages/explorer/src/data.ts",
+      "role": "explorer のデータ型に unverifiable",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "packages/explorer/src/i18n/en.ts",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "表示文言の追加。精査していない"
+    },
+    {
+      "path": "packages/explorer/src/i18n/ja.ts",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "表示文言の追加。精査していない"
+    },
+    {
+      "path": "packages/explorer/src/lookup.ts",
+      "role": "既存テスト・表示の追従",
+      "uncovered_reason": "explorer の検索。精査していない"
+    },
+    {
+      "path": "packages/explorer/src/views/common.ts",
+      "role": "explorer の表示",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "packages/explorer/test/golden/azure.data.json",
+      "role": "golden の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "packages/explorer/test/golden/bigpicture.data.json",
+      "role": "golden の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "packages/explorer/test/unverifiable.test.ts",
+      "role": "explorer の表示テスト",
+      "covered_by": [
+        "c20"
+      ]
+    },
+    {
+      "path": "schema/atlas-index.schema.json",
+      "role": "JSON Schema で contentHash を必須から外す",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/errors.atlas-index.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/errors.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/synthetic-aws-project-filesystem.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/synthetic-aws-project-git.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/synthetic-code-project-filesystem.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/synthetic-code-project-git.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/synthetic-research-project-filesystem.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/cli/synthetic-research-project-git.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    },
+    {
+      "path": "testdata/parity/schema/atlas-index.zod.json",
+      "role": "zod 側の schema も同様",
+      "covered_by": [
+        "c1"
+      ]
+    },
+    {
+      "path": "testdata/parity/vectors/domains.json",
+      "role": "記録済み出力の再生成",
+      "covered_by": [
+        "c25"
+      ]
+    }
+  ]
+}
