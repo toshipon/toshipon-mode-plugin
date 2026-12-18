@@ -5,7 +5,7 @@
 | 項目 | 中身 |
 |---|---|
 | `pr` | `repo`・`number`・`head`。bundle と一致しなければ拒否される |
-| `summary` | `purpose`（何を解決するか）、`change`（何が変わるか）、`review_decisions`（レビューで判断すべき `d` の id）。最初の画面に出る |
+| `summary` | `headline`（任意。結論を言い切る 1 文。ページの見出しになり、無ければ PR のタイトルを使う）、`purpose`（何を解決するか）、`change`（何が変わるか）、`review_decisions`（レビューで判断すべき `d` の id）。最初の画面に出る |
 | `claims` | `id`・`status`（`fact` / `inference` / `unknown`）・`text`・`evidence`。`unknown` は `searched` を持つ |
 | `risks` | `id`・`severity`（`high` / `medium` / `low`）・`title`・`detail`・`claims` |
 | `decisions` | `id`・`title`・`chosen`・`why`・`alternatives`（`option`・`tradeoff`）・`claims` |

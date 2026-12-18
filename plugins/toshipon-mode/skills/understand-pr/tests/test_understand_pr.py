@@ -388,6 +388,14 @@ class Commands(RepoCase):
         self.assertEqual(code, 1)
         self.assertIn("tidepool", out["errors"][0])
 
+    def test_deny_terms_that_name_no_file_refuse_render(self):
+        work = self.write_work()
+        code, out = run_cli(
+            "render", "--work", str(work), "--root", str(self.repo), "--deny-terms", "tidepool,reef"
+        )
+        self.assertEqual((code, out["ok"]), (2, False))
+        self.assertIn("one term per line", out["errors"][0])
+
     def test_check_without_a_browser_reports_the_static_result(self):
         work = self.write_work()
         _, out = run_cli("render", "--work", str(work), "--root", str(self.repo))

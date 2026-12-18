@@ -270,6 +270,10 @@ def validate(analysis: dict, bundle: dict, read_file: ReadFile) -> list[str]:
 
     summary = analysis.get("summary", {})
     _require_text(report, "summary", summary, "purpose", "change")
+    if "headline" in summary and not (
+        isinstance(summary["headline"], str) and summary["headline"].strip()
+    ):
+        report.error("summary", "headline, when given, must be a sentence stating the conclusion")
     _check_refs(
         report, "summary", summary.get("review_decisions"), ids["decisions"], "review_decisions"
     )

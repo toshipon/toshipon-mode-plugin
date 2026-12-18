@@ -160,7 +160,15 @@ def browser_check(path: Path, chrome: str, screenshots: Path | None = None) -> d
                     "stderr": stderr[-500:],
                 }
                 continue
-            results[name] = json.loads(html.unescape(match.group(1)))
+            try:
+                results[name] = json.loads(html.unescape(match.group(1)))
+            except ValueError:
+                results[name] = {
+                    "ok": False,
+                    "errors": ["the self test did not finish: the page script failed before it"],
+                    "stderr": stderr[-500:],
+                }
+                continue
             if results[name]["info"].get("dark") != dark:
                 results[name]["ok"] = False
                 results[name]["errors"].append(f"color scheme is not {'dark' if dark else 'light'}")

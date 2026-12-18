@@ -93,10 +93,18 @@ def cmd_render(args) -> int:
         return _emit({"ok": False, "errors": errors}, 1)
     terms: list[str] = []
     if args.deny_terms:
+        try:
+            lines = Path(args.deny_terms).expanduser().read_text(encoding="utf-8").splitlines()
+        except OSError as error:
+            return _emit(
+                {
+                    "ok": False,
+                    "errors": [f"--deny-terms takes a file of one term per line: {error}"],
+                },
+                2,
+            )
         terms = [
-            line.strip().lower()
-            for line in Path(args.deny_terms).expanduser().read_text(encoding="utf-8").splitlines()
-            if line.strip() and not line.startswith("#")
+            line.strip().lower() for line in lines if line.strip() and not line.startswith("#")
         ]
     try:
         page, notes = render(analysis, bundle, args.mode, terms)
