@@ -6,7 +6,7 @@
 
 このプラグインは、Cursor 向けプラグイン [pstack](https://github.com/cursor/plugins/tree/main/pstack)（Lauren Tan 作、MIT License）を参考に作りました。`toshipon-mode` skill は pstack の `poteto-mode` を、principles や `how`、`why`、`unslop`、`interrogate`、`arena` などのサブ skill は pstack の同名 skill を元にしています。日本語に翻訳したうえで、Claude Code の Agent tool やモデル指定（`opus` / `sonnet` / `haiku`）に合わせて書き換えています。
 
-upstream の変更は定期的に確認して取り込んでいます。最後に取り込んだのは pstack 0.15.43（cursor/plugins `2f87c85`）です。principles のうち boundary-discipline、explain-the-number、fix-root-causes、minimize-reader-load、model-the-domain、prove-it-works、sequence-verifiable-units の 7 本は、upstream が圧縮した版に、それ以前の版にあった記述（理由、具体例、飛ばしたサインなど）を統合して残しています。upstream の変更を取り込むときは、これらの記述を消さないでください。
+upstream の変更は定期的に確認して取り込んでいます。最後に取り込んだのは pstack 0.15.51（cursor/plugins `aa9d1df`）です。このうち `/statechart` と、Cursor の model slug の更新は、この plugin に対応するものがないため取り込んでいません。principles のうち boundary-discipline、explain-the-number、fix-root-causes、minimize-reader-load、model-the-domain、prove-it-works、sequence-verifiable-units の 7 本は、upstream が圧縮した版に、それ以前の版にあった記述（理由、具体例、飛ばしたサインなど）を統合して残しています。upstream の変更を取り込むときは、これらの記述を消さないでください。
 
 pstack 以外にも、次のコンポーネントは外部のリポジトリが元になっています。
 
@@ -87,6 +87,13 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `/pr-feedback`: レビューコメントへの対応と根本原因分析を支援します。
 - `/check-github-ci`: GitHub Actions の CI 状況を監視します。
 - `/sync-main`: メインブランチの最新を現在のブランチに取り込みます。
+- `/correct`: agent が繰り返すミスを見つけ、リポジトリの構造を変えて起こせなくします。
+- `/no-prose`: agent 向けの文章を棚卸しし、強制できるルールをコード・型・lint・テストに置き換えます。残す文章は、盲検の ablation で価値を示したものだけにします。
+- `/reframe`: 作っているものを表す専門用語を教え、その言葉で説明を書き直します。
+- `/sharpen`: タスクを大きくせずに深くし、プロンプトを書き直して返します。
+- `/in-your-own-words`: ユーザーの目的と解こうとしている問題を、自分の言葉で言い直します。
+- `/ketchup`: 前回のメッセージ以降に何が変わったかを、平易な言葉と小さな図で伝えます。
+- `/loop-init`・`/loop-status`・`/loop-tick`: 仮説検証ループの雛形を置く、盤面を出す、1 tick を手で回すコマンドです。
 
 ### Agent
 

@@ -120,6 +120,7 @@ todolist に最初に置くのは、マッチした playbook の各ステップ�
 - **Feature.** 検証済みの仮説と名前を付けたデータ形状から作られる、新規または変更された挙動。
 - **Refactoring.** 構造や形状に対する挙動を保存した変更（rename、extract、inline、dedupe、move）。
 - **Prototype.** 設計や挙動の判断を安く下すための使い捨てスケッチ、または人間に聞く代わりに観測して経験的な分岐を決着させるためのもの（「prototype」「mock it up」「try this layout」「sketch it to decide」）。
+- **Eval.** skill・プロンプト・agent への指示の変更が効くかを、盲検の対照実験で確かめる（「この skill は効いているか」「どちらのプロンプトがよいか」）。
 - **Autonomous run.** 止まらずに完了まで駆動する長時間タスク（「run until done」「/loop until X」）。
 - **Session pickup.** resume note、トランスクリプト、push されたブランチから、以前の agent の進行中の作業を再開または引き継ぐ。
 - **Pause safely.** 明示的な一時停止、オフラインになる、セッション再起動、context compaction が迫っている場合に、進行中の作業を再開可能なようにきれいに中断する。Session pickup の対になるもの。
