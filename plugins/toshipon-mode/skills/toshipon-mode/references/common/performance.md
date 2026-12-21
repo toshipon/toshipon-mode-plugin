@@ -19,7 +19,7 @@ Agent tool の `model` オプションには**エイリアス**（`haiku` / `son
 - 対話や低遅延が要る用途は `medium` か `low`
 - `xhigh` / `max` は eval で品質改善を示せた場合だけ使う
 - 思考量を減らしたい時は effort を下げる。system prompt で「考えすぎるな」と書いても thinking は確実には減らない
-- Claude Code では thinking を無効化できない。調整できるのは effort（`settings.json` の `effortLevel`。現在は `high`）とスコープの切り方だけ
+- Claude Code では thinking を無効化できない。調整できるのは effort（`settings.json` の `effortLevel`）とスコープの切り方だけ
 
 Claude API のパラメータ（effort、thinking、sampling）を扱うコードを書くときは `claude-api` skill に従う。
 

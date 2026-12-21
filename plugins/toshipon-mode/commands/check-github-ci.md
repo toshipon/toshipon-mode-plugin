@@ -2,56 +2,13 @@
 description: GitHub Actions CI 状況の監視
 ---
 
-## GitHub CI 監視
+# /toshipon-mode:check-github-ci
 
-GitHub Actions CI 状況を監視して、完了まで追跡します。
+PR の CI を、全チェックが終わるまで追い、失敗があれば原因まで調べる。
 
-### 使い方
+1. `gh pr checks [<PR 番号>] --watch` で完了まで待つ。長くかかるならバックグラウンドで走らせる。チェックが 1 つも出ないときは、合格とせず、workflow が起動していない理由を調べる。
+2. 失敗したチェックは、リンクの run ID を使って `gh run view <run-id> --log-failed` でログを読む。GitHub Actions 以外のチェックは、リンク先を開く。
+3. 失敗ごとに、決め手になるログの行、原因、この PR の変更によるものかを述べる。ベースブランチでも同じ失敗が出ているかで見分ける。
+4. この PR が原因なら修正案を示す。CI を直すよう頼まれているなら、修正して push し、1 に戻る。
 
-```bash
-# CI チェック状況を確認
-gh pr checks
-```
-
-### 基本例
-
-```bash
-# PR 作成後の CI 確認
-gh pr create --title "新機能の追加" --body "説明"
-gh pr checks
-```
-
-### Claude との連携
-
-```bash
-# CI 確認から修正までの流れ
-gh pr checks
-「CI チェック結果を分析し、失敗項目があれば修正方法を提案して」
-
-# 修正後の再確認
-git push origin feature-branch
-gh pr checks
-「修正後の CI 結果を確認して、問題がないことを確認して」
-```
-
-### 実行結果の例
-
-```
-All checks were successful
-0 cancelled, 0 failing, 8 successful, 3 skipped, and 0 pending checks
-
-   NAME                                    DESCRIPTION                ELAPSED  URL
-○  Build/test (pull_request)                                          5m20s    https://github.com/user/repo/actions/runs/123456789
-○  Build/lint (pull_request)                                          2m15s    https://github.com/user/repo/actions/runs/123456789
-○  Security/scan (pull_request)                                       1m30s    https://github.com/user/repo/actions/runs/123456789
-○  Type Check (pull_request)                                          45s      https://github.com/user/repo/actions/runs/123456789
-○  Commit Messages (pull_request)                                     12s      https://github.com/user/repo/actions/runs/123456789
--  Deploy Preview (pull_request)                                               https://github.com/user/repo/actions/runs/123456789
--  Visual Test (pull_request)                                                  https://github.com/user/repo/actions/runs/123456789
-```
-
-### 注意事項
-
-- 失敗時は詳細確認
-- 全チェック完了まで待機してからマージ
-- 必要に応じて `gh pr checks` を再実行
+**返信:** 成功・失敗・skip・未完了の件数と、失敗ごとの原因と対応。未完了のチェックが残っている間は、成功と報告しない。マージは全チェックの完了を待つ。

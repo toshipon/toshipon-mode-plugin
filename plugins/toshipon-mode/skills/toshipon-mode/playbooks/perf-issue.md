@@ -14,7 +14,7 @@
    7. 安くやる。
 
    前の mantra で目標に届いたら、そこで止める。
-3. trace から修正を計画する。関数境界をまたぐなら、まず `architect` agent を実行する。実装は Agent tool で委譲する（`model: "sonnet"`、hot path が微妙なら `model: "opus"`）。各 subagent の `effort` は、SKILL.md の Delegation 節にある「仕事に model と effort を合わせる」に従い、仕事の難しさに合わせて選ぶ。diff をレビューする。修正後の trace を取る。
+3. trace から修正を計画する。関数境界をまたぐなら、まず `architect` agent を実行する。実装を委譲するかは、SKILL.md の Delegation 節にある「委譲するか自分でやるか」で決める（委譲するなら `model: "sonnet"`、hot path が微妙なら `model: "opus"`）。diff をレビューする。修正後の trace を取る。
    [sequence-verifiable-units](../references/principles/sequence-verifiable-units.md) を適用し、次を試す前に各試みを検証する。
 4. 成果物を parse し比較する（JSON を sqlite に、diff を取る）。「不明瞭」や誤った surface は合格ではない。フラグを立てる。
 5. PR で測定結果を引用する。

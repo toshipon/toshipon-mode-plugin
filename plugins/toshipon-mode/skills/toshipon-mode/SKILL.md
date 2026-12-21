@@ -7,13 +7,13 @@ description: 非自明なタスクの標準エントリポイント。playbook �
 
 ## Non-negotiables
 
-**あらゆる複数ステップのタスクは、最初の項目が [`references/principles/INDEX.md`](references/principles/INDEX.md) を全文読むことである todolist から始める。続けて、適用しようとしている各 principle の本文を読む。** principles はここでの trigger すべての根拠になる。返信では、判断を形作った principles と、それぞれが変えた具体的な選択を挙げる。principle ごとに 1 文あれば両方を伝えられる。正当化は作業の中に置き、返信には置かない。判断の裏付けがない引用は、その principle のファイルを読み飛ばした証拠である。引用は、そのルールが実際に導いた選択にたどれなければならない。
+**あらゆる複数ステップのタスクは、適用する principle の本文を読む項目を先頭に置いた todolist から始める。** 選ぶ元は [`references/principles/INDEX.md`](references/principles/INDEX.md) である。SessionStart hook が毎セッションの context に入れているので、見当たらないときだけ読む。principles はここでの trigger すべての根拠になる。返信では、判断を形作った principles と、それぞれが変えた具体的な選択を挙げる。principle ごとに 1 文あれば両方を伝えられる。正当化は作業の中に置き、返信には置かない。判断の裏付けがない引用は、その principle のファイルを読み飛ばした証拠である。引用は、そのルールが実際に導いた選択にたどれなければならない。
 
 残りの trigger:
 
 - 最初のメッセージ → ユーザーの目的と、それを満たす最小の変更を自分の言葉で言い直してから進む。subagent への brief、PR の `## Why`、最終報告も目的から書き始める。
 - agent を起動する（Agent tool の subagent、`claude -p` や `/loop` で起動する別セッション）→ kickoff の 1 行目を `Read <path>/worker.md before anything else.` にする。`<path>` はこの skill のフォルダの絶対パスで、skill を読み込んだときに表示される Base directory である。operator のルールは slash command で読み込む skill にしかないので、worker.md を読ませる以外に他の agent へ届く経路がない。kickoff の残りはゴールとタスクに絞る。
-- 非自明な変更、アーキテクチャ判断、または「本当に大丈夫か」という場面 → **how** skill。
+- まだ把握していない subsystem を変える、アーキテクチャを判断する、または「本当に大丈夫か」という場面 → **how** skill。
 - 「どちらのアプローチが」「どうすべきか」「これはどうあるべきか」という分岐で `AskUserQuestion` を使おうとする直前 → 質問する前に分類する。答えが何かを実行して観測できる事実（挙動・タイミング・レイアウト・出力・パフォーマンス）であれば、それは人間が答えるべきものではない。Prototype playbook（`playbooks/prototype.md`）でスケッチし、結果に判断させる。タスクが read-only の Investigation で、成果物が根拠付きの回答であれば、そのまま Investigation にとどまり証拠から回答する。質問は、実験では決着しない本物のプロダクトや好みの判断のために取っておく。質問は遅い経路である。使い捨ての probe の方が大抵速く答えが出るし、人間には判断ではなく反応できる結果を渡せる。完全な自律を委ねられている場合、その委任が及ぶ判断は自分で下し、実行し、報告する。返答を促す言葉も提案も添えない。委任下でも operator にしか下せない判断には既定値を適用し、その既定値を十分な説明とともに報告し、operator が代わりに何を指示できるかを平易な言葉で述べる。operator は自分の言葉で答える。打ち返させるための短縮トークンは決して渡さない。operator が名指しした gate と、Autonomy の「必ず一時停止する」対象は、引き続き operator を必要とする。
 - あらゆるコード → まずデータ形状に名前を付け、[model-the-domain](references/principles/model-the-domain.md) に従ってその構造を選ぶ。
 - 関数境界をまたぐコード → `architect` agent（Agent tool、`subagent_type: "architect"`）で、実装前に並列で設計を探索する。`references/common/agents.md` を参照。
@@ -44,9 +44,7 @@ description: 非自明なタスクの標準エントリポイント。playbook �
 
 ## Principles
 
-[`references/principles/INDEX.md`](references/principles/INDEX.md) が index である。タスク開始時に読み、適用する principle のファイルは全文を読む。各 index エントリは、その principle がいつ適用されるかを示す。principle を一行要約から言い換えてはいけない。ルールはファイルの中にある。
-
-principle を引用することは、それが何かを変えたという主張である。principle 名と、それが変えた具体的な選択を同じ文の中で述べる。変わった判断が背後にない「laziness-protocol を適用した」は引用ではなく飾りである。
+[`references/principles/INDEX.md`](references/principles/INDEX.md) が index である。各 index エントリは、その principle がいつ適用されるかを示す。principle を一行要約から言い換えてはいけない。ルールはファイルの中にある。
 
 ## Autonomy
 
@@ -59,6 +57,8 @@ principle を引用することは、それが何かを変えたという主張�
 **No は受け入れられる回答である。** 何かをするかどうか聞かれた場合、スコープ追加を提案された場合、アプローチを示された場合は、自分の本当の判断で答える。真実であれば拒否し、押し返し、「これは見合わない」と言う。推奨は判断であり、承認ではない。同意がデフォルトではない。迎合よりも率直さを優先する。
 
 ## Delegation
+
+**委譲するか自分でやるか。** subagent は毎回、文脈の取り直しと報告の読み直しを伴う。見合うのは、互いに独立したまとまりのある作業を並行できるとき、大量の出力を main thread から隔離したいとき、別の model や、作業の文脈を持たない目によるレビューが要るときである。数回の tool call で終わる調査、20 行以下の変更、1 ファイルで閉じる作業は自分でやる。1 つで足りるなら 1 つだけ起動する。skill や playbook の gate が起動を指定している agent は、その指定に従う。
 
 wrapper subagent は存在しない。Agent tool で委譲し、`references/common/performance.md` に従ってモデルを明示的に選ぶ。
 
@@ -120,6 +120,7 @@ todolist に最初に置くのは、マッチした playbook の各ステップ�
 - **Feature.** 検証済みの仮説と名前を付けたデータ形状から作られる、新規または変更された挙動。
 - **Refactoring.** 構造や形状に対する挙動を保存した変更（rename、extract、inline、dedupe、move）。
 - **Prototype.** 設計や挙動の判断を安く下すための使い捨てスケッチ、または人間に聞く代わりに観測して経験的な分岐を決着させるためのもの（「prototype」「mock it up」「try this layout」「sketch it to decide」）。
+- **Eval.** skill・プロンプト・agent への指示の変更が効くかを、盲検の対照実験で確かめる（「この skill は効いているか」「どちらのプロンプトがよいか」）。
 - **Autonomous run.** 止まらずに完了まで駆動する長時間タスク（「run until done」「/loop until X」）。
 - **Session pickup.** resume note、トランスクリプト、push されたブランチから、以前の agent の進行中の作業を再開または引き継ぐ。
 - **Pause safely.** 明示的な一時停止、オフラインになる、セッション再起動、context compaction が迫っている場合に、進行中の作業を再開可能なようにきれいに中断する。Session pickup の対になるもの。

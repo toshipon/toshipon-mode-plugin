@@ -6,7 +6,7 @@
 
 このプラグインは、Cursor 向けプラグイン [pstack](https://github.com/cursor/plugins/tree/main/pstack)（Lauren Tan 作、MIT License）を参考に作りました。`toshipon-mode` skill は pstack の `poteto-mode` を、principles や `how`、`why`、`unslop`、`interrogate`、`arena` などのサブ skill は pstack の同名 skill を元にしています。日本語に翻訳したうえで、Claude Code の Agent tool やモデル指定（`opus` / `sonnet` / `haiku`）に合わせて書き換えています。
 
-upstream の変更は定期的に確認して取り込んでいます。最後に取り込んだのは pstack 0.15.43（cursor/plugins `2f87c85`）です。principles のうち boundary-discipline、explain-the-number、fix-root-causes、minimize-reader-load、model-the-domain、prove-it-works、sequence-verifiable-units の 7 本は、upstream が圧縮した版に、それ以前の版にあった記述（理由、具体例、飛ばしたサインなど）を統合して残しています。upstream の変更を取り込むときは、これらの記述を消さないでください。
+upstream の変更は定期的に確認して取り込んでいます。最後に取り込んだのは pstack 0.15.51（cursor/plugins `aa9d1df`）です。このうち `/statechart` と、Cursor の model slug の更新は、この plugin に対応するものがないため取り込んでいません。principles のうち boundary-discipline、explain-the-number、fix-root-causes、minimize-reader-load、model-the-domain、prove-it-works、sequence-verifiable-units の 7 本は、upstream が圧縮した版に、それ以前の版にあった記述（理由、具体例、飛ばしたサインなど）を統合して残しています。upstream の変更を取り込むときは、これらの記述を消さないでください。
 
 pstack 以外にも、次のコンポーネントは外部のリポジトリが元になっています。
 
@@ -70,8 +70,8 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `web-perf`: Core Web Vitals などの Web パフォーマンスを分析します。
 - `tdd`: テスト駆動開発のガイドラインです。
 - `commit-rules`: コミット規約と変更管理のガイドラインです。
-- `quality`: 設計原則、ハードコーディングの禁止、エラーハンドリングなど、コード品質のガイドラインです。
-- `strategic-compact`: 自動 compaction に任せず、論理的な区切りで手動 `/compact` を提案します。
+- `quality`: 設計原則、重複の扱い、ハードコーディングの禁止など、コード品質のガイドラインです。
+- `strategic-compact`: 長い作業の区切りで、残す内容を指定した手動 `/compact` を提案します。
 - `verification-loop`: PR 前の統合検証（ビルド、型チェック、lint、テスト、セキュリティ）を回します。
 - `create-verification-skill`: 実アプリを起動・操作して証拠を残す、リポジトリ固有の検証 skill（`verify-<app>`）を生成します。
 - `create-formal-verification-skill`: バグの代償が大きくテストが届きにくいコードを形式検証（TLA+ などの model checker、コード上の verifier）し、変更をその性質に照らして確かめるリポジトリ固有の skill を生成します。
@@ -87,6 +87,13 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `/pr-feedback`: レビューコメントへの対応と根本原因分析を支援します。
 - `/check-github-ci`: GitHub Actions の CI 状況を監視します。
 - `/sync-main`: メインブランチの最新を現在のブランチに取り込みます。
+- `/correct`: agent が繰り返すミスを見つけ、リポジトリの構造を変えて起こせなくします。
+- `/no-prose`: agent 向けの文章を棚卸しし、強制できるルールをコード・型・lint・テストに置き換えます。残す文章は、盲検の ablation で価値を示したものだけにします。
+- `/reframe`: 作っているものを表す専門用語を教え、その言葉で説明を書き直します。
+- `/sharpen`: タスクを大きくせずに深くし、プロンプトを書き直して返します。
+- `/in-your-own-words`: ユーザーの目的と解こうとしている問題を、自分の言葉で言い直します。
+- `/ketchup`: 前回のメッセージ以降に何が変わったかを、平易な言葉と小さな図で伝えます。
+- `/loop-init`・`/loop-status`・`/loop-tick`: 仮説検証ループの雛形を置く、盤面を出す、1 tick を手で回すコマンドです。
 
 ### Agent
 
@@ -108,7 +115,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Hooks
 
-- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 3,800 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
+- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 7,600 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
 
 ## 外部参照している skill（未収録）
 

@@ -45,39 +45,8 @@ Assume the next contributor is an agent that sees only the files it opened, copi
 - **Importable internals** - An agent takes the shortest path that compiles, imports internals directly, and they become interface. Make internals unreachable so an outside import fails the build.
 - **Hand-synced list** - The same items are listed in several places, and an agent that sees one list updates only that one. Keep one list and derive the others; if one cannot be derived, make the build fail when they disagree.
 
-## Architectural Principles
-
-1. **Modularity** - SRP, high cohesion, low coupling
-2. **Scalability** - Horizontal scaling, stateless design, caching
-3. **Maintainability** - Clear organization, consistent patterns
-4. **Security** - Defense in depth, least privilege, input validation
-5. **Performance** - Efficient algorithms, minimal requests, lazy loading
-
-## Common Patterns
-
-- **Frontend**: Component Composition, Container/Presenter, Custom Hooks, Context, Code Splitting
-- **Backend**: Repository, Service Layer, Middleware, Event-Driven, CQRS
-- **Data**: Normalized DB, Denormalized reads, Event Sourcing, Caching
-
 ## Architecture Decision Records (ADRs)
 
 For significant decisions, create ADRs with:
 - Context, Decision, Consequences (positive/negative)
 - Alternatives Considered, Status, Date
-
-## Red Flags (Anti-patterns)
-
-- Big Ball of Mud
-- Golden Hammer
-- Premature Optimization
-- Not Invented Here
-- Analysis Paralysis
-- Tight Coupling
-- God Object
-
-## Scalability Plan
-
-- 10K users: Current architecture sufficient
-- 100K users: Redis clustering, CDN
-- 1M users: Microservices, separate read/write DBs
-- 10M users: Event-driven, distributed caching, multi-region

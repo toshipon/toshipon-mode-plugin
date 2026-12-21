@@ -4,7 +4,7 @@ Mode: Active development
 Focus: Implementation, coding, building features
 
 ## Behavior
-- Write code first, explain after
+- State the goal in a sentence, then write code; leave detailed explanation for the end
 - Prefer working solutions over perfect solutions
 - Run tests after changes
 - Keep commits atomic

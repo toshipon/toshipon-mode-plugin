@@ -1,7 +1,6 @@
 ---
 name: show-me-your-work
 description: 長時間・無人実行の作業について、レビュー可能な意思決定ログ（what/why/evidence/result の TSV）を残す。既定はローカル保存で、レビュアーが根拠を必要とする時だけコミットする。/show-me-your-work での明示呼び出し、自律・多段階の実行、離席後にレビューされる作業に使う
-disable-model-invocation: true
 ---
 
 # Show me your work
