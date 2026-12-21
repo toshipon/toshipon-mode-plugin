@@ -1,7 +1,6 @@
 ---
 name: technical-writing
 description: Diátaxis 構造・Google 開発者スタイル・STE 指示規則・Global English 構文を重ねた技術文章の執筆・レビュー基準。/technical-writing での明示呼び出しや、ドキュメント・RFC・README・PR 説明・コミットメッセージの執筆時に使う
-disable-model-invocation: true
 ---
 
 # Technical writing

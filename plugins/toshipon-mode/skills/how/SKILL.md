@@ -16,6 +16,8 @@ description: サブエージェントでコードベースを調査し、サブ�
 
 ### Step 1. 説明させる
 
+数ファイルを読めば答えられる質問なら、サブエージェントを起動せず、自分で読んで下の brief の形で答える。
+
 範囲が曖昧な場合は、自分の解釈を述べてから調査する。聞き返さない。的外れなら、ユーザーが軌道修正してくれる。
 
 Agent tool で `subagent_type: "Explore"`、`model: "opus"` のサブエージェントを 1 つ起動し、調査と説明を一度に行わせる。`effort` は toshipon-mode skill の Delegation 節に従って仕事に合わせて選ぶ。ユーザーの質問と、次の brief を渡す。
@@ -36,7 +38,7 @@ Agent tool で `subagent_type: "Explore"`、`model: "opus"` のサブエージ�
 
 ### Step 2. Critic を起動する
 
-説明が完了したら、Agent tool を使い、ティアごとに 1 人ずつ(`opus`、`sonnet`、`haiku`)アーキテクチャ critic を単一メッセージで起動する。これらは最低限の reasoning レベルである。アーキテクチャの内容がより深い分析を要する場合は、各 critic のモデルを格上げしてよい。
+説明が完了したら、Agent tool を使い、ティアごとに 1 人ずつ(`opus`、`sonnet`、`haiku`)アーキテクチャ critic を単一メッセージで起動する。ティアを混ぜるのは異なる見方を得るためなので、`model` は変えない。より深い分析が要る場合は、toshipon-mode skill の Delegation 節に従って `effort` を上げる。
 
 各 critic について:
 - Agent tool の `subagent_type`: `"Explore"`

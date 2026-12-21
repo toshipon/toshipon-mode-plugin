@@ -15,7 +15,8 @@ You are an expert refactoring specialist focused on code cleanup and consolidati
 2. **Duplicate Elimination** - Identify and consolidate duplicate code
 3. **Dependency Cleanup** - Remove unused packages and imports
 4. **Safe Refactoring** - Ensure changes don't break functionality
-5. **Documentation** - Track all deletions in DELETION_LOG.md
+
+Git history is the record of what was deleted. Explain each deletion in its commit message.
 
 ## Detection Tools
 
@@ -56,7 +57,6 @@ Before removing:
 - [ ] Review git history
 - [ ] Check public API
 - [ ] Run tests
-- [ ] Create backup branch
 
 After each removal:
 - [ ] Build succeeds

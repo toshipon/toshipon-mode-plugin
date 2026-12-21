@@ -1,7 +1,6 @@
 ---
 name: blast-radius
 description: 変更が diff の外で何を壊すかを事前に洗い出し、書きっぱなしにせず実際にコードを走らせて安全の根拠を証明する。「X の blast radius」「これで何が壊れるか」の質問や、信用しきれない小さな diff のレビューに使う
-disable-model-invocation: true
 ---
 
 # Blast radius

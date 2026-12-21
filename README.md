@@ -70,8 +70,8 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `web-perf`: Core Web Vitals などの Web パフォーマンスを分析します。
 - `tdd`: テスト駆動開発のガイドラインです。
 - `commit-rules`: コミット規約と変更管理のガイドラインです。
-- `quality`: 設計原則、ハードコーディングの禁止、エラーハンドリングなど、コード品質のガイドラインです。
-- `strategic-compact`: 自動 compaction に任せず、論理的な区切りで手動 `/compact` を提案します。
+- `quality`: 設計原則、重複の扱い、ハードコーディングの禁止など、コード品質のガイドラインです。
+- `strategic-compact`: 長い作業の区切りで、残す内容を指定した手動 `/compact` を提案します。
 - `verification-loop`: PR 前の統合検証（ビルド、型チェック、lint、テスト、セキュリティ）を回します。
 - `create-verification-skill`: 実アプリを起動・操作して証拠を残す、リポジトリ固有の検証 skill（`verify-<app>`）を生成します。
 - `create-formal-verification-skill`: バグの代償が大きくテストが届きにくいコードを形式検証（TLA+ などの model checker、コード上の verifier）し、変更をその性質に照らして確かめるリポジトリ固有の skill を生成します。
@@ -115,7 +115,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Hooks
 
-- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 3,800 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
+- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 7,600 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
 
 ## 外部参照している skill（未収録）
 
