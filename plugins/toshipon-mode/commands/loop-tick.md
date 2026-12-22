@@ -33,7 +33,7 @@ MERGE     = $SKILL_DIR/scripts/loop-merge.sh
    書いて止まる。record もコードも変更しない。
 5. BUILD なら `toshipon-mode` skill の Feature playbook に入る。INTERVIEW なら surface を
    `claude-in-chrome` か `superset:browser` で実際に操作してからインタビューを書く。
-6. journal を書く。cycle-prompt.md step 6 の 2 段構えの書式をそのまま使う。
+6. state が動いたか、コードを変えたときだけ journal を書く。cycle-prompt.md step 6 の 2 段構えの書式をそのまま使う。
 7. ship するなら CHECK → commit → PUSH → `gh pr create` → MERGE の順で、この経路だけを使う。
    `git push` と `gh pr merge` は使わない。
 

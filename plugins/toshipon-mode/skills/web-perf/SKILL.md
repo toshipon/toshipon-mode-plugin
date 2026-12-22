@@ -23,8 +23,9 @@ Ask the user to add this to their MCP config:
 
 ```json
 "chrome-devtools": {
-  "type": "local",
-  "command": ["npx", "-y", "chrome-devtools-mcp@latest"]
+  "type": "stdio",
+  "command": "npx",
+  "args": ["-y", "chrome-devtools-mcp@latest"]
 }
 ```
 

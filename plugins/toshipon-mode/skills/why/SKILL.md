@@ -69,7 +69,7 @@ investigator を起動する前に、現在の環境で利用可能な MCP ツ�
 - この環境で**そのカテゴリに一致する MCP がない**。選択ではなくギャップとしてフラグを立てる: 「Real-time team chat skipped. No matching MCP available, so the conversational record was not searchable.」
 - その情報源が**証拠のある形で無関係である**。「おそらく無関係」ではない。高い基準である: 「Error / exception tracking skipped. Target is a build-time script with no runtime code path.」
 
-スコープ評価の結果、PR の説明にすでに完全な答えが含まれている単一コミットの些細な対象であることが示唆される場合に限り、7 つすべての利用可能なカテゴリ検索が冗長であることを確認した**後にのみ**インラインで答えてもよい。その旨を明示的に述べること。これはまれであるべきである。
+単一コミットの小さな対象で、PR の説明かコミットメッセージに理由が明記されているときは、investigator を起動せずインラインで答えてよい。その出典を引用し、調べなかったカテゴリを Sources Consulted に「未調査」と書く。
 
 ## Step 4. 統合する
 

@@ -40,7 +40,7 @@ argument-hint: "[省略可。records_dir を変えたい場合はディレクト
 
 ## Step 3: 不変条件テストを書く
 
-`references/record-schema.md` の「不変条件」12 項目を、このリポジトリの toolchain で検査する
+`references/record-schema.md` の「不変条件」の全項目を、このリポジトリの toolchain で検査する
 テストを 1 本書く。Python なら pytest、TypeScript なら既存の test runner。schema は skill が
 定義し、強制はリポジトリが行う。
 

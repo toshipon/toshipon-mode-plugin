@@ -437,7 +437,7 @@ reader は `n`（窓全体の `SUM(sample)`）と `n_day_max`（1 日あたり�
 
 ## 4. `<records_dir>/journal.md`
 
-1 tick 1 エントリ。書式は [`cycle-prompt.md`](cycle-prompt.md) の step 6 にある。
+state が動いたか、コードを変えた tick ごとに 1 エントリ。書式は [`cycle-prompt.md`](cycle-prompt.md) の step 6 にある。
 
 ## 稼働状況（任意）
 

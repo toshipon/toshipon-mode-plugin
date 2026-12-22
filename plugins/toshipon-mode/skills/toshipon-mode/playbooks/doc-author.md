@@ -12,7 +12,7 @@
 4. 設計書なら決定を探索する。要となる設計判断ごとに `architect` agent（`subagent_type: "architect"`）を並列で走らせ、代替案とトレードオフを「決定と代替案」の表に落とす。各行は `[S]` か `[Q]` の根拠を持つ。スキップは `architect skipped: <reason>` としてリストに残す。設計判断を本文に紛れ込ませない。
 5. 検証 gate を通す。3 つすべてが通って初めて検証済みである（[prove-it-works](../references/principles/prove-it-works.md)）。
    - **Traceability。** `scripts/doc-check.sh <workspace>` をエラー 0 にする。札のない要求、台帳にない `S`/`Q`、未決事項に載っていない `open` な `Q`、要求定義書と設計書の間の `REQ-` の対応、long dash と文中コロンを検査する。
-   - **Adversarial review。** 成果物のパスを渡して `multi-role` か `interrogate` を走らせる。役割は 4 つ。監査人（「この統制の記述は監査で証跡として通るか」「条項の引用は版と一致するか」）、運用（「障害時と権限棚卸しの手順が書かれているか」）、セキュリティ、実装者（「この設計から実装に着手できるか、曖昧な節はどこか」）。指摘は 3 通りに捌く。直す、具体的な理由を付けて却下する、人が決めることなら `question.sh add` で質問にする。捌いた結果を `decisions.tsv` に残す。
+   - **Adversarial review。** 成果物のパスと役割を 1 つずつ渡し、互いに独立した reviewer の subagent を並列で走らせる。役割は 4 つ。監査人（「この統制の記述は監査で証跡として通るか」「条項の引用は版と一致するか」）、運用（「障害時と権限棚卸しの手順が書かれているか」）、セキュリティ、実装者（「この設計から実装に着手できるか、曖昧な節はどこか」）。指摘は 3 通りに捌く。直す、具体的な理由を付けて却下する、人が決めることなら `question.sh add` で質問にする。捌いた結果を `decisions.tsv` に残す。
    - **Skeleton 照合。** 書き終えた成果物を skeleton と並べ、見出しの有無と順序、**How to read this** の文言、`## 未決事項` と台帳の一致を目視で確認する（[encode-lessons-in-structure](../references/principles/encode-lessons-in-structure.md)）。3 つ目の成果物で 3 回目もこの照合を手でやっているなら、`doc-check.sh` に足す。
 6. 行き先に合わせて仕上げる。git 管理なら `sources/` を含めずに PR を開く。commit の形は `${CLAUDE_PLUGIN_ROOT}/skills/commit-rules/SKILL.md` に従う。Confluence に転記するなら、表が pipe table であること、mermaid が転記先で描画されることを確認し、描画されなければ PNG か表に落とす。質問票は `scripts/question.sh <tsv> md` で owner ごとの表にして一緒に貼る。
 7. 引き渡す。成果物のパス、review で覆した点、残った未決事項を `decisions.tsv` に 1 行残して止まる。
