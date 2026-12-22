@@ -161,10 +161,9 @@ terminal は `validated` `invalidated` `inconclusive` `abandoned` の 4 つ。te
 | 7 | 上のどれでもない | **WAIT** |
 
 行 6 は「`drafted` が 1 件もない」ではない。`drafted` があっても、どれも `measuring` 中の metric と
-重なっていれば、その窓が閉じるまで（`power.horizon_days`、たいてい 2 週間）BUILD できない。旧い行 5
-はその間 INTERVIEW も止め、ループは何週間も WAIT だけを返した（ある repo の product loop、
-2026-10-08。PH-0001 が measuring、同じ metric の PH-0002 が drafted のまま）。インタビューは計測に
-触れないので、窓を待つ間に回しても交絡しない。作りすぎは `cap_new_hypotheses_per_7d` が止める。
+重なっていれば、その窓が閉じるまで（`power.horizon_days`、たいてい 2 週間）BUILD できない。その間 INTERVIEW
+も止めると、ループは何週間も WAIT だけを返す。インタビューは計測に触れないので、窓を待つ間に
+回しても交絡しない。作りすぎは `cap_new_hypotheses_per_7d` が止める。
 
 WAIT が正しい結果であることを忘れない。窓が閉じるのを待つ間に同じ metric を動かす変更を出すと、
 2 つの効果が混ざって両方の仮説が死ぬ。`cap_concurrent_measuring` はスループットの目標ではなく、
@@ -199,13 +198,13 @@ step 0 で止まる。fail closed が既定である。
 - merged だがデプロイが確認できない → journal に書いて止まる。人間に回す。PR を owner に回す
   通知と journal の `要対応` には、PR の完全な URL を本文に書く（`#<n>` だけにしない）
 - closed / 存在しない → `drafted` に戻し、`ship` を消す
-- open → 何もせず journal に書いて終わる
+- open → 何もせず終わる（state が動かないので journal も書かない）
 
 ### ADVANCE
 
 `loop-metrics.sh events <deployed_at の翌日>` で event 件数を見る。1 件以上なら `measuring` にし、
-`measurement.window.start` をデプロイ翌日に確定する。0 件なら `shipped` のまま、journal に「まだ
-観測されていない」と書いて終わる。これが `power.horizon_days` の 2 倍続いたら `abandoned` にする。
+`measurement.window.start` をデプロイ翌日に確定する。0 件なら `shipped` のまま終わる（state が
+動かないので journal は書かない）。これが `power.horizon_days` の 2 倍続いたら `abandoned` にする。
 誰も触らない画面の仮説は検証できない。
 
 ### BUILD
@@ -222,8 +221,8 @@ step 0 で止まる。fail closed が既定である。
 
    **「判定できない」と「まだ分からない」を混同しない。** `expected_n_per_day` が null なのは、
    その metric が判定に届かないからではなく、実測がまだ無いからである。null のときは
-   `decidable` を false にせず、record を `drafted` のまま残し、journal に「rollup の実測を待って
-   いる」と書いて終わる。まだ分からないものを abandoned にすると、測れば通ったはずの仮説を捨てる。
+   `decidable` を false にせず、record を `drafted` のまま残して終わる（state が動かない
+   ので journal は書かない）。まだ分からないものを abandoned にすると、測れば通ったはずの仮説を捨てる。
 3. **falsification と success を確定させる。** どちらかが空なら `drafted` に戻して理由を書く。
    この 2 つは以後編集しない。
 4. **実装する。** `toshipon-mode` skill の Feature playbook に入る。触れるのは `allowed_paths` の
@@ -250,8 +249,8 @@ INTERVIEW が見つけた defect を直す（決定表の行 5）。record も m
 
 defect とは、入力を決めれば結果が決まる correctness の欠陥である。未知のキーを黙って保存する、0 件を成功で
 返す、応答に中身が無い、などがこれに当たる。仮説ではないので、本番の数字が動くのを待つ必要は無く、テスト
-1 本の red と green で直ったと言える。FIX が無かったころは、これらは metric に現れないので record にできず、
-INTERVIEW が同じ面を掘り続けた（ある repo の product loop では 27 tick 連続、2026-10-13）。
+1 本の red と green で直ったと言える。これらは metric に現れないので record にできない。
+FIX で直さないと、INTERVIEW が同じ面を掘り続ける。
 
 1. 直近の journal の `Defects` から、古いものを 1 件選ぶ。`gh pr list --state all --search "head:<branch_prefix>fix-<slug>"`
    で既に PR があるものは飛ばす。merged は直っており、closed は人間が退けた
@@ -463,6 +462,6 @@ repo が用意するのは `loop.yaml` と `metrics.yaml`、そして record の
 
 ## Journal
 
-tick が終わるたび `<records_dir>/journal.md` に 1 エントリ追記する。何もしなかった tick も書く。
+record の state が動いたか、コードを変えた tick だけが `<records_dir>/journal.md` に 1 エントリ追記する。
 書式は [`references/cycle-prompt.md`](references/cycle-prompt.md) の step 6 が持つ。通知に出る
 5 bullet と、後で読む記録の 2 段構えである。

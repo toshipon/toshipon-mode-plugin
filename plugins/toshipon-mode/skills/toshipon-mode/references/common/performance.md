@@ -31,4 +31,5 @@ harness が自動で compaction するため、context の残量を理由に作�
 
 ## Build Troubleshooting
 
-ビルドが失敗したら build-error-resolver agent に渡す。
+数回の tool call で直せるビルドの失敗は自分で直す。複数ファイルにまたがる型エラーなど、まとまった修正が
+要るときは build-error-resolver agent に渡す。
