@@ -1,0 +1,7 @@
+{
+  "expect": "clean",
+  "diff": "diff --git a/shop/shipping.py b/shop/shipping.py\n--- a/shop/shipping.py\n+++ b/shop/shipping.py\n@@ -1,2 +1,5 @@\n+LIGHT_GRAMS = 2000\n+\n+\n def fee(weight):\n-    return 500 if weight < 2000 else 900\n+    return 500 if weight < LIGHT_GRAMS else 900\n",
+  "files": {
+    "shop/shipping.py": "LIGHT_GRAMS = 2000\n\n\ndef fee(weight):\n    return 500 if weight < LIGHT_GRAMS else 900\n"
+  }
+}

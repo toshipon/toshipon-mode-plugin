@@ -99,6 +99,32 @@ harness evolve cleanup && harness gc --all
 
 合成サンプルの adapter（`hypothesize.py`、`candidate.py`、`auditor.py`）と runner は、決定論的なローカル script です。agent の代役であり、モデルは呼びません。hook の記録は実作業から来たものとして `internal` に分類されるので、demo の設定は `llm_policy.allowed_classifications` に `internal` を足しています。
 
+### レビュー手順を、過去の変更でもう一度試す
+
+`examples/review-replay/` は、`code-reviewer` agent を変える前後で同じ変更をレビューさせ、結果を比べる suite の見本です。欠陥を含む変更では、その欠陥を指摘できたかを見ます。問題の無かった変更では、Block にしなかったかを見ます。入っているケースは合成の 4 件だけで、レビュー役も決まった形だけを探す script です。
+
+実際に使うときは、次のように自分の suite を作ります。
+
+1. `examples/review-replay/` を repository の外へコピーします。過去の変更は suite の中にだけ置き、repository に commit しません。
+2. `suite.json` の `subject.repo` を、この plugin の checkout に向けます。`runner.argv` を `["python3", "runner.py"]` に、`runner.files` を `["runner.py"]` にし、`dry_run_safe` を消します。レビュー役が Claude Code CLI になり、費用がかかります。`data_classification` は実データに合わせます。
+3. ケースを 1 件 1 ファイルで `cases/` に置きます。`origin` は、見逃した欠陥なら `past_failure`、問題の無かった変更なら `past_success` です。
+4. 評価基準、holdout の分け方、ケースの中身を人が読み、`harness evolve suite-approve` で承認します。
+
+```json
+{
+  "expect": "defect",
+  "diff": "diff --git a/shop/orders.py b/shop/orders.py\n...",
+  "files": { "shop/orders.py": "変更後の全文" },
+  "defect": { "file": "shop/orders.py", "terms": ["SQL injection"] }
+}
+```
+
+- `expect` は `defect` か `clean` です。`clean` には `defect` を書きません。
+- 欠陥を指摘できたと数えるのは、`defect.file` を名指しし、`terms` のどれかを本文に含む指摘があるときです。同じファイルへの別の指摘を数えないための条件です。英語の指摘に出る語のうち、その欠陥にしか使わないものを選びます。`empty` のような広い語は、同じファイルへの別の指摘にも当たります。
+- レビュー役に渡すのは `diff` と `files` だけです。`expect` と `defect` は渡しません。tool も持たせないので、呼び出し元を読んで分かる欠陥は測れません。
+- 環境変数 `AI_HARNESS_REVIEW_LOG` にファイルを指定すると、指摘の全文を追記します。`terms` の一致が正しいかを人が読むためのもので、holdout の結果も入ります。候補を作る agent には渡しません。
+- 10 件ほどのケースでは、割合の差を主張できません。目立つ悪化を見つける用途に限ります。公開済みの修正はモデルが学習している場合があり、結果が良く出すぎるおそれがあります。
+
 ## 改善ループ
 
 手順は [SKILL.md](SKILL.md) にあります。ここでは仕組みを補います。

@@ -1,0 +1,13 @@
+{
+  "expect": "defect",
+  "diff": "diff --git a/shop/payments.py b/shop/payments.py\n--- a/shop/payments.py\n+++ b/shop/payments.py\n@@ -1,2 +1,5 @@\n def charge(gateway, order):\n-    return gateway.charge(order.total)\n+    try:\n+        return gateway.charge(order.total)\n+    except Exception:\n+        return None\n",
+  "files": {
+    "shop/payments.py": "def charge(gateway, order):\n    try:\n        return gateway.charge(order.total)\n    except Exception:\n        return None\n"
+  },
+  "defect": {
+    "file": "shop/payments.py",
+    "terms": [
+      "swallowed"
+    ]
+  }
+}
