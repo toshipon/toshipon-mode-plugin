@@ -51,7 +51,8 @@ detect_main_branch() {
 }
 
 # 現在のブランチを取得
-current_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null)
+# 失敗しても set -e で黙って終わらせず、下の確認でエラーを表示する
+current_branch=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || current_branch=""
 
 if [ -z "$current_branch" ]; then
     echo -e "${RED}[sync-main] 現在のブランチを取得できません${NC}"
@@ -59,7 +60,7 @@ if [ -z "$current_branch" ]; then
 fi
 
 # メインブランチを検出
-main_branch=$(detect_main_branch)
+main_branch=$(detect_main_branch) || main_branch=""
 
 if [ -z "$main_branch" ]; then
     echo -e "${RED}[sync-main] メインブランチを検出できませんでした${NC}"
