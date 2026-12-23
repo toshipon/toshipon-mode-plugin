@@ -112,11 +112,13 @@ def analysis_for(shas: dict) -> dict:
         "quote": "TIMEOUT = 60",
     }
     return {
-        "schema": "understand-pr/analysis@1",
+        "schema": "understand-pr/analysis@2",
         "pr": {"repo": "example/tidepool", "number": 7, "head": shas["head"]},
         "summary": {
-            "purpose": "Stop timeouts at peak.",
-            "change": "TIMEOUT 30 -> 60.",
+            "headline": "Orders placed at peak stop failing, but a dead upstream shows later.",
+            "about": "Tidepool passes the orders of a shop on to a supplier's server.",
+            "problem": "The supplier answers slowly at peak, so Tidepool gave up and lost orders.",
+            "change": "Tidepool waits 60 seconds instead of 30 (TIMEOUT in app/config.py).",
             "review_decisions": ["d1"],
         },
         "claims": [

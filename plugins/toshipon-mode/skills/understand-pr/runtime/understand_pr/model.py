@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Iterable
 
-ANALYSIS_SCHEMA = "understand-pr/analysis@1"
+ANALYSIS_SCHEMA = "understand-pr/analysis@2"
 BUNDLE_SCHEMA = "understand-pr/bundle@1"
 
 CLAIM_STATUSES = ("fact", "inference", "unknown")
@@ -35,6 +35,20 @@ SECTIONS = {
     "checklist": "k",
     "quiz": "q",
 }
+
+# The overview a reader sees before anything else, in reading order.
+SUMMARY_TEXTS = ("headline", "about", "problem", "change")
+
+# Names that mean something only to a reader who already knows the repository. The list is short on
+# purpose: it holds shapes that are never plain words, so a hit is a sentence to rewrite.
+INTERNAL_NAMES = (
+    re.compile(r"\bADR[- ]?\d+", re.IGNORECASE),
+    re.compile(r"§\s*\d+(?:\.\d+)*"),
+    re.compile(r"(?<![\w-])--[a-z][\w-]*"),
+    re.compile(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b", re.ASCII),
+    re.compile(r"[\w.-]+(?:/[\w.-]+)*/[\w-]+\.[a-z]{1,5}\b", re.ASCII),
+)
+PARENTHESES = re.compile(r"（[^（）]*）|\([^()]*\)")
 
 ReadFile = Callable[[str, str], "str | None"]
 
@@ -61,6 +75,34 @@ def _require_text(report: Report, where: str, item: dict, *keys: str) -> None:
         value = item.get(key)
         if not isinstance(value, str) or not value.strip():
             report.error(where, f"'{key}' must be non-empty text")
+
+
+def internal_names(text: str, ids: set[str]) -> list[str]:
+    """Internal names that carry the sentence. One added in parentheses is a gloss, and allowed."""
+    plain = PARENTHESES.sub(" ", text)
+    found = [match.group() for shape in INTERNAL_NAMES for match in shape.finditer(plain)]
+    found += [word for word in re.findall(r"\b[a-z]\d+\b", plain, re.ASCII) if word in ids]
+    return found
+
+
+def _check_summary(report: Report, summary: dict, ids: dict[str, set[str]]) -> None:
+    _require_text(report, "summary", summary, *SUMMARY_TEXTS)
+    every = set().union(*ids.values())
+    for key in SUMMARY_TEXTS:
+        value = summary.get(key)
+        for name in internal_names(value, every) if isinstance(value, str) else []:
+            report.error(
+                f"summary.{key}",
+                f"{name!r} is a name only this repository knows; say what it does in plain words "
+                "and keep the name in parentheses, if at all",
+            )
+    _check_refs(
+        report, "summary", summary.get("review_decisions"), ids["decisions"], "review_decisions"
+    )
+    if not summary.get("review_decisions"):
+        report.error(
+            "summary", "'review_decisions' must name the decisions a reviewer should judge"
+        )
 
 
 def _check_refs(report: Report, where: str, refs: Any, known: set[str], key: str) -> None:
@@ -268,19 +310,7 @@ def validate(analysis: dict, bundle: dict, read_file: ReadFile) -> list[str]:
     _check_claims(report, analysis, bundle, read_file)
     nodes = _check_diagram(report, analysis, claims)
 
-    summary = analysis.get("summary", {})
-    _require_text(report, "summary", summary, "purpose", "change")
-    if "headline" in summary and not (
-        isinstance(summary["headline"], str) and summary["headline"].strip()
-    ):
-        report.error("summary", "headline, when given, must be a sentence stating the conclusion")
-    _check_refs(
-        report, "summary", summary.get("review_decisions"), ids["decisions"], "review_decisions"
-    )
-    if not summary.get("review_decisions"):
-        report.error(
-            "summary", "'review_decisions' must name the decisions a reviewer should judge"
-        )
+    _check_summary(report, analysis.get("summary", {}), ids)
 
     for index, risk in enumerate(_items(analysis, "risks")):
         where = f"risks[{index}] {risk.get('id')}"
