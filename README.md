@@ -85,7 +85,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Commands
 
-- `/pr-create`: 変更分析に基づく PR 作成を支援します。
+- `/pr-create`: 変更分析に基づく PR 作成を支援します。理由がどこにも残っていない判断は、PR を出す前に作者に最大 3 つ聞きます。
 - `/pr-feedback`: レビューコメントへの対応と根本原因分析を支援します。
 - `/check-github-ci`: GitHub Actions の CI 状況を監視します。
 - `/sync-main`: メインブランチの最新を現在のブランチに取り込みます。
