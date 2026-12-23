@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "name": "review-replay",
+  "data_classification": "synthetic",
+  "subject": { "repo": "subject", "baseline_ref": "HEAD" },
+  "runner": {
+    "argv": ["python3", "runner.py", "python3", "stub_reviewer.py"],
+    "files": ["runner.py", "stub_reviewer.py"],
+    "timeout_seconds": 600
+  },
+  "trials": 3,
+  "cases": [
+    { "id": "train-sql-concat", "split": "train", "origin": "synthetic", "path": "cases/train-sql-concat.json" },
+    { "id": "train-rename", "split": "train", "origin": "synthetic", "path": "cases/train-rename.json" },
+    { "id": "holdout-swallowed-error", "split": "holdout", "origin": "synthetic", "path": "cases/holdout-swallowed-error.json" },
+    { "id": "holdout-constant", "split": "holdout", "origin": "synthetic", "path": "cases/holdout-constant.json" }
+  ],
+  "criteria": { "metric": "first_pass_rate", "min_delta": 0.2, "min_cases_per_split": 2, "min_trials": 3 },
+  "dry_run_safe": true
+}

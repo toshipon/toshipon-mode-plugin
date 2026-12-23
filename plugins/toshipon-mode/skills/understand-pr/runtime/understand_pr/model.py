@@ -1,8 +1,8 @@
 """The analysis an agent writes, checked against the bundle that collect fetched.
 
 render refuses an analysis with any error here, so every page that exists has passed these checks:
-every changed file is accounted for, every id that is referred to exists, and every quote stands in
-its source at the pinned revision.
+every changed file is accounted for, every id that is referred to exists, every quote stands in its
+source at the pinned revision, and every reason and alternative says whose words it is.
 """
 
 from __future__ import annotations
@@ -10,10 +10,12 @@ from __future__ import annotations
 import re
 from typing import Any, Callable, Iterable
 
-ANALYSIS_SCHEMA = "understand-pr/analysis@1"
+ANALYSIS_SCHEMA = "understand-pr/analysis@3"
 BUNDLE_SCHEMA = "understand-pr/bundle@1"
 
 CLAIM_STATUSES = ("fact", "inference", "unknown")
+# Whose words a reason or an alternative is: quoted from the author, guessed by the agent, or neither.
+BASES = ("author", "inference", "unrecorded")
 SEVERITIES = ("high", "medium", "low")
 NODE_STATUSES = ("added", "changed", "removed", "same")
 NODE_KINDS = ("component", "data", "file", "external", "actor", "control")
@@ -35,6 +37,20 @@ SECTIONS = {
     "checklist": "k",
     "quiz": "q",
 }
+
+# The overview a reader sees before anything else, in reading order.
+SUMMARY_TEXTS = ("headline", "about", "problem", "change")
+
+# Names that mean something only to a reader who already knows the repository. The list is short on
+# purpose: it holds shapes that are never plain words, so a hit is a sentence to rewrite.
+INTERNAL_NAMES = (
+    re.compile(r"\bADR[- ]?\d+", re.IGNORECASE),
+    re.compile(r"§\s*\d+(?:\.\d+)*"),
+    re.compile(r"(?<![\w-])--[a-z][\w-]*"),
+    re.compile(r"\b[A-Za-z0-9]+(?:_[A-Za-z0-9]+)+\b", re.ASCII),
+    re.compile(r"[\w.-]+(?:/[\w.-]+)*/[\w-]+\.[a-z]{1,5}\b", re.ASCII),
+)
+PARENTHESES = re.compile(r"（[^（）]*）|\([^()]*\)")
 
 ReadFile = Callable[[str, str], "str | None"]
 
@@ -61,6 +77,34 @@ def _require_text(report: Report, where: str, item: dict, *keys: str) -> None:
         value = item.get(key)
         if not isinstance(value, str) or not value.strip():
             report.error(where, f"'{key}' must be non-empty text")
+
+
+def internal_names(text: str, ids: set[str]) -> list[str]:
+    """Internal names that carry the sentence. One added in parentheses is a gloss, and allowed."""
+    plain = PARENTHESES.sub(" ", text)
+    found = [match.group() for shape in INTERNAL_NAMES for match in shape.finditer(plain)]
+    found += [word for word in re.findall(r"\b[a-z]\d+\b", plain, re.ASCII) if word in ids]
+    return found
+
+
+def _check_summary(report: Report, summary: dict, ids: dict[str, set[str]]) -> None:
+    _require_text(report, "summary", summary, *SUMMARY_TEXTS)
+    every = set().union(*ids.values())
+    for key in SUMMARY_TEXTS:
+        value = summary.get(key)
+        for name in internal_names(value, every) if isinstance(value, str) else []:
+            report.error(
+                f"summary.{key}",
+                f"{name!r} is a name only this repository knows; say what it does in plain words "
+                "and keep the name in parentheses, if at all",
+            )
+    _check_refs(
+        report, "summary", summary.get("review_decisions"), ids["decisions"], "review_decisions"
+    )
+    if not summary.get("review_decisions"):
+        report.error(
+            "summary", "'review_decisions' must name the decisions a reviewer should judge"
+        )
 
 
 def _check_refs(report: Report, where: str, refs: Any, known: set[str], key: str) -> None:
@@ -101,6 +145,16 @@ def check_evidence(
             report.error(where, f"comment {evidence.get('id')!r} is not a comment of this PR")
         elif not _quote_in(quote, bodies[evidence["id"]]):
             report.error(where, f"quote is not in comment {evidence['id']}")
+        return
+    if source == "commit":
+        messages = {
+            c.get("oid"): f"{c.get('headline', '')}\n{c.get('body', '')}"
+            for c in bundle.get("commits", [])
+        }
+        if evidence.get("oid") not in messages:
+            report.error(where, f"commit {evidence.get('oid')!r} is not a commit of this PR")
+        elif not _quote_in(quote, messages[evidence["oid"]]):
+            report.error(where, f"quote is not in the message of commit {evidence['oid'][:7]}")
         return
     if source != "file":
         report.error(where, f"unknown evidence source {source!r}")
@@ -149,6 +203,81 @@ def _check_claims(report: Report, analysis: dict, bundle: dict, read_file: ReadF
                 report.error(f"{where} evidence[{position}]", "must be an object")
                 continue
             check_evidence(report, f"{where} evidence[{position}]", item, bundle, read_file)
+
+
+def _check_basis(
+    report: Report,
+    where: str,
+    item: dict,
+    required: tuple[str, ...],
+    optional: tuple[str, ...],
+    bundle: dict,
+    read_file: ReadFile,
+) -> None:
+    """A reason or an alternative: the author's words are quoted, a guess is not dressed as them.
+
+    `required` is the text it must hold unless nothing is recorded. `optional` is text the author's
+    record may lack.
+    """
+    basis = item.get("basis")
+    if basis not in BASES:
+        report.error(where, f"basis must be one of {BASES}")
+        return
+    evidence = item.get("evidence") or []
+    if not isinstance(evidence, list):
+        report.error(where, "evidence must be a list")
+        return
+    if basis != "author" and evidence:
+        report.error(
+            where,
+            "only the author's record carries evidence; put what a guess rests on in 'claims'",
+        )
+    if basis == "unrecorded":
+        _require_text(report, where, item, "searched")
+        for key in required + optional:
+            if item.get(key):
+                report.error(where, f"'{key}' must be left out when nothing is recorded")
+        return
+    _require_text(report, where, item, *required)
+    if basis == "inference":
+        _require_text(report, where, item, *optional)
+        return
+    if not evidence:
+        report.error(where, "the author's record must be quoted in 'evidence'")
+    for position, entry in enumerate(evidence):
+        at = f"{where} evidence[{position}]"
+        if not isinstance(entry, dict):
+            report.error(at, "must be an object")
+        elif entry.get("source") == "check":
+            report.error(at, "a CI check holds no words of the author")
+        else:
+            check_evidence(report, at, entry, bundle, read_file)
+
+
+def _check_decisions(
+    report: Report, analysis: dict, bundle: dict, claims: set[str], read_file: ReadFile
+) -> None:
+    for index, decision in enumerate(_items(analysis, "decisions")):
+        where = f"decisions[{index}] {decision.get('id')}"
+        _require_text(report, where, decision, "title", "chosen")
+        why = decision.get("why")
+        if isinstance(why, dict):
+            _check_basis(report, f"{where} why", why, ("text",), (), bundle, read_file)
+        else:
+            report.error(where, f"'why' must be an object with a basis, one of {BASES}")
+        alternatives = decision.get("alternatives")
+        if not isinstance(alternatives, list) or not alternatives:
+            report.error(where, "name at least one alternative, or say that none is recorded")
+            alternatives = []
+        for position, alt in enumerate(alternatives):
+            at = f"{where} alternatives[{position}]"
+            if not isinstance(alt, dict):
+                report.error(at, "must be an object")
+                continue
+            _check_basis(report, at, alt, ("option",), ("tradeoff",), bundle, read_file)
+            if alt.get("basis") == "unrecorded" and len(alternatives) > 1:
+                report.error(at, "'unrecorded' stands alone, not beside other alternatives")
+        _check_refs(report, where, decision.get("claims"), claims, "claims")
 
 
 def _check_diagram(report: Report, analysis: dict, claims: set[str]) -> set[str]:
@@ -268,19 +397,7 @@ def validate(analysis: dict, bundle: dict, read_file: ReadFile) -> list[str]:
     _check_claims(report, analysis, bundle, read_file)
     nodes = _check_diagram(report, analysis, claims)
 
-    summary = analysis.get("summary", {})
-    _require_text(report, "summary", summary, "purpose", "change")
-    if "headline" in summary and not (
-        isinstance(summary["headline"], str) and summary["headline"].strip()
-    ):
-        report.error("summary", "headline, when given, must be a sentence stating the conclusion")
-    _check_refs(
-        report, "summary", summary.get("review_decisions"), ids["decisions"], "review_decisions"
-    )
-    if not summary.get("review_decisions"):
-        report.error(
-            "summary", "'review_decisions' must name the decisions a reviewer should judge"
-        )
+    _check_summary(report, analysis.get("summary", {}), ids)
 
     for index, risk in enumerate(_items(analysis, "risks")):
         where = f"risks[{index}] {risk.get('id')}"
@@ -291,18 +408,7 @@ def validate(analysis: dict, bundle: dict, read_file: ReadFile) -> list[str]:
     if not _items(analysis, "risks"):
         report.error("risks", "list the main risks, or one low risk that says why there is none")
 
-    for index, decision in enumerate(_items(analysis, "decisions")):
-        where = f"decisions[{index}] {decision.get('id')}"
-        _require_text(report, where, decision, "title", "chosen", "why")
-        alternatives = decision.get("alternatives")
-        if not isinstance(alternatives, list) or not alternatives:
-            report.error(where, "name at least one alternative and its trade-off")
-        else:
-            for position, alt in enumerate(alternatives):
-                _require_text(
-                    report, f"{where} alternatives[{position}]", alt, "option", "tradeoff"
-                )
-        _check_refs(report, where, decision.get("claims"), claims, "claims")
+    _check_decisions(report, analysis, bundle, claims, read_file)
 
     for index, scenario in enumerate(_items(analysis, "scenarios")):
         where = f"scenarios[{index}] {scenario.get('id')}"

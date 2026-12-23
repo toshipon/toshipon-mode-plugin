@@ -76,7 +76,13 @@ def bundle_for(shas: dict) -> dict:
                 "status": "A",
             },
         ],
-        "commits": [{"oid": shas["head"], "headline": "head"}],
+        "commits": [
+            {
+                "oid": shas["head"],
+                "headline": "Raise the timeout",
+                "body": "Retrying was rejected: it doubles the load on the supplier.",
+            }
+        ],
         "comments": [
             {
                 "id": 11,
@@ -112,11 +118,13 @@ def analysis_for(shas: dict) -> dict:
         "quote": "TIMEOUT = 60",
     }
     return {
-        "schema": "understand-pr/analysis@1",
+        "schema": "understand-pr/analysis@3",
         "pr": {"repo": "example/tidepool", "number": 7, "head": shas["head"]},
         "summary": {
-            "purpose": "Stop timeouts at peak.",
-            "change": "TIMEOUT 30 -> 60.",
+            "headline": "Orders placed at peak stop failing, but a dead upstream shows later.",
+            "about": "Tidepool passes the orders of a shop on to a supplier's server.",
+            "problem": "The supplier answers slowly at peak, so Tidepool gave up and lost orders.",
+            "change": "Tidepool waits 60 seconds instead of 30 (TIMEOUT in app/config.py).",
             "review_decisions": ["d1"],
         },
         "claims": [
@@ -181,10 +189,50 @@ def analysis_for(shas: dict) -> dict:
                 "id": "d1",
                 "title": "Raise the timeout",
                 "chosen": "60 s",
-                "why": "Peak is 45 s.",
+                "why": {
+                    "basis": "author",
+                    "text": "Peak is 45 s.",
+                    "evidence": [
+                        {
+                            "source": "file",
+                            "side": "head",
+                            "path": "docs/adr/0001-longer-timeout.md",
+                            "lines": [5, 5],
+                            "quote": "so a timeout of 30 seconds fails requests",
+                        }
+                    ],
+                },
                 "claims": ["c2"],
-                "alternatives": [{"option": "Retry", "tradeoff": "Doubles load"}],
-            }
+                "alternatives": [
+                    {
+                        "basis": "author",
+                        "option": "Retry",
+                        "tradeoff": "Doubles load",
+                        "evidence": [
+                            {
+                                "source": "commit",
+                                "oid": shas["head"],
+                                "quote": "Retrying was rejected: it doubles the load",
+                            }
+                        ],
+                    },
+                    {
+                        "basis": "inference",
+                        "option": "Queue the orders",
+                        "tradeoff": "The shop learns the result later",
+                    },
+                ],
+            },
+            {
+                "id": "d2",
+                "title": "Drop the old helper",
+                "chosen": "Delete it",
+                "why": {"basis": "unrecorded", "searched": "ADR, PR body, commits, comments"},
+                "alternatives": [
+                    {"basis": "unrecorded", "searched": "ADR, PR body, commits, comments"}
+                ],
+                "claims": [],
+            },
         ],
         "diagram": {
             "nodes": [

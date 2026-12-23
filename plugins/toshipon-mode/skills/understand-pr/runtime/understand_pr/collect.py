@@ -198,7 +198,11 @@ def collect(target: str | None, root: Path, now: str | None = None) -> dict:
         "head": {"ref": data["headRefName"], "sha": head},
         "files": files,
         "commits": [
-            {"oid": c.get("oid"), "headline": c.get("messageHeadline", "")}
+            {
+                "oid": c.get("oid"),
+                "headline": c.get("messageHeadline", ""),
+                "body": c.get("messageBody", ""),
+            }
             for c in data.get("commits", [])
         ],
         "comments": comments,

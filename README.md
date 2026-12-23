@@ -51,8 +51,9 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Skills
 
-- `socratic-pr-review`: PR の目的・設計意図・動作・障害時の挙動を一問ずつ対話して理解する読み取り専用 skill。`/toshipon-mode:socratic-pr-review [PR 番号 | URL] [--depth quick|deep]` で起動します。理解確認は技術レビューや承認の代わりではありません。
+- `socratic-pr-review`: PR の目的・設計意図・動作・障害時の挙動を一問ずつ対話して理解する読み取り専用 skill。3 か月後に壊れたと仮定して原因を考える問いも出します。`/toshipon-mode:socratic-pr-review [PR 番号 | URL] [--depth quick|deep]` で起動します。理解確認は技術レビューや承認の代わりではありません。
 
+- `explain-back`: 機能・ファイル・PR を利用者が自分の言葉で説明し、AI が聞き手として、コードとテストに照らした抜けと誤りを `file:line` つきで返します。PR がなくても使えます。読み取り専用です。`/toshipon-mode:explain-back <機能名 | ファイル | PR>` で起動します。
 - `autonomous-improvement`: 成果物を、仮説・実行・評価・採否の台帳を残しながら反復改善します。採否は決定論的な評価で決め、停滞と完了時には独立監査にかけます。使い方は [専用 README](plugins/toshipon-mode/skills/autonomous-improvement/README.md) を参照してください。
 - `harness-evolution`: 実行記録に繰り返し現れる失敗から Skill・指示・評価の改善候補を作り、現行版と同じ条件で比較して、ローカルのレビュー用提案にします。公開とマージは人の承認が要ります。
 - `insight-discovery`: 作業に残った摩擦・やり直し・失敗から業務をまたぐ共通構造を探し、反証可能な仮説と最小実験を付けた研究課題の候補を最大 3 件出します。独立監査を通し、新規性は調べた範囲でしか述べません。使い方は [専用 README](plugins/toshipon-mode/skills/insight-discovery/README.md) を参照してください。
@@ -69,6 +70,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `arena`: 同一タスクに対して複数候補を並列生成し、最良の候補に他の優れた部分を統合します。
 - `interrogate`: 複数モデルティアの敵対者がコード変更や設計を壊しにかかり、実行で証明された所見だけを返します。
 - `blast-radius`: 変更の影響範囲を評価します。
+- `predict-then-run`: 変更や入力の結果を利用者が先に予想し、AI が使い捨ての写しの中で実際に動かして、差を説明します。写しの外への書き込みと通信は止めます（macOS の `sandbox-exec` か Linux の `bwrap` が必要）。`/toshipon-mode:predict-then-run <試したいこと>` で起動します。
 - `web-perf`: Core Web Vitals などの Web パフォーマンスを分析します。
 - `tdd`: テスト駆動開発のガイドラインです。
 - `commit-rules`: コミット規約と変更管理のガイドラインです。
@@ -85,7 +87,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Commands
 
-- `/pr-create`: 変更分析に基づく PR 作成を支援します。
+- `/pr-create`: 変更分析に基づく PR 作成を支援します。理由がどこにも残っていない判断は、PR を出す前に作者に最大 3 つ聞きます。
 - `/pr-feedback`: レビューコメントへの対応と根本原因分析を支援します。
 - `/check-github-ci`: GitHub Actions の CI 状況を監視します。
 - `/sync-main`: メインブランチの最新を現在のブランチに取り込みます。
@@ -137,7 +139,7 @@ APM でインストールした場合は、公開されている取得元があ�
 
 ## 注意: skill の二重ロードについて
 
-このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`socratic-pr-review`、`understand-pr`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
+このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`socratic-pr-review`、`explain-back`、`predict-then-run`、`understand-pr`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
 
 ## 成果物と Harness の継続改善
 
@@ -159,7 +161,7 @@ AI のセッションを切り替えたとき、PR のレビューに戻った�
 
 `/toshipon-mode:review-context-recovery <PR 番号>` は、レビューコメントを 1 件ずつ扱います。agent が、もとの意図と今の実装の違い、レビュアーの懸念、失敗のシナリオ、影響範囲、直し方と代案を、ファイル・revision・コメントを引いて説明し、理解を確かめる問いを 1 つ出して、利用者の答えを待ちます。script は、説明の引用が出典のその revision に実在するかを照合し、まとめが記録されるまで次のコメントに進ませません。コメントの resolve、コードの変更、デプロイは行いません。
 
-`/toshipon-mode:understand-pr [PR 番号]` は、レビューの前に PR 全体を理解するためのものです。agent が書いた分析を、script が全変更ファイルの網羅と引用の実在で照合してから、外部通信をしない 1 枚の HTML に描きます。最初の画面で目的・変更・主要リスク・判断すべきことが分かり、構成図の Before/After、障害シナリオによる影響範囲の強調、PR 記載のテストと独立検証の区別、Author 向けのクイズを持ちます。
+`/toshipon-mode:understand-pr [PR 番号]` は、レビューの前に PR 全体を理解するためのものです。agent が書いた分析を、script が全変更ファイルの網羅と引用の実在で照合してから、外部通信をしない 1 枚の HTML に描きます。最初の画面の概要は、リポジトリを知らない人に向けて「何の話か・何が困っていたか・どう変わるか」の順に書き、続けて主要リスクと判断すべきことを並べます。構成図の Before/After、障害シナリオによる影響範囲の強調、PR 記載のテストと独立検証の区別、Author 向けのクイズを持ちます。
 
 `/toshipon-mode:project-context-explorer` は、entity の id・種類・1 行の説明・設定の path・出典の locator・revision・hash・関係だけを索引にします。問いが来たら関係を上限付きでたどり、取得手順を返します。理由を書いた出典が無い設定値、食い違う決定、索引を作ったあとに変わった参照は、埋めずに欠落として出します。Overview、Deep Dive、Learning の 3 つの mode があり、新しいセッションに貼る context packet と、通信をしない 1 ファイルの HTML explorer を作れます。sre-harness の Decision / Requirement Registry があれば、決定と要求はそこから取り込みます。
 

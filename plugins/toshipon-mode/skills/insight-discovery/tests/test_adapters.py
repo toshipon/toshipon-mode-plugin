@@ -2,10 +2,12 @@
 
 import json
 import os
+import re
 import unittest
 
 from support import (
     EXAMPLES,
+    ROOT,
     InsightCase,
     Refusal,
     evidence,
@@ -67,6 +69,44 @@ class ManualAdapter(InsightCase):
         self.assertEqual(stats["hashed_task_key"], 1)
         (item,) = self.state()["evidence"].values()
         self.assertRegex(item["context"]["task_key"], r"^task:[0-9a-f]{12}$")
+
+
+class HumanHelp(InsightCase):
+    """What /toshipon-mode:correct writes about work that succeeded because a person helped."""
+
+    COMMAND = (ROOT.parents[1] / "commands" / "correct.md").read_text(encoding="utf-8")
+    LABELS = {
+        "restated-goal",
+        "missing-material",
+        "repeated-check",
+        "stopped-risky-action",
+        "value-judgment",
+    }
+
+    def test_the_command_offers_exactly_the_five_labels(self):
+        self.assertEqual(set(re.findall(r"^\| `([a-z-]+)` \|", self.COMMAND, re.M)), self.LABELS)
+
+    def test_the_example_in_the_command_is_read_as_written(self):
+        (example,) = re.findall(r"```markdown\n(.+?)```", self.COMMAND, re.S)
+        stats = self.ingest("manual", self.write("human-help.md", example))
+        self.assertEqual(stats, {"added": 1, "read": 1})
+        (item,) = self.state()["evidence"].values()
+        self.assertEqual((item["kind"], item["label"]), ("manual_intervention", "missing-material"))
+        self.assertEqual(item["classification"], "internal")
+
+    def test_each_label_is_counted_apart_and_across_tasks(self):
+        lines = ["classification: internal"]
+        for task in ("invoice-import", "release-notes"):
+            lines.append(f"## {task}")
+            lines += [f"- [manual_intervention:{x}] {task} で人が助けた" for x in self.LABELS]
+        lines.append("- [manual_intervention:repeated-check] 同じ一覧をもう一度人が見比べた")
+        stats = self.ingest("manual", self.write("human-help.md", "\n".join(lines)))
+        self.assertEqual(stats, {"added": 11, "read": 11})
+        found = {s["label"]: s for s in signals.extract(list(self.state()["evidence"].values()))}
+        self.assertEqual(set(found), self.LABELS)
+        top = found["repeated-check"]
+        self.assertEqual((top["occurrences"], len(top["contexts"])), (3, 2))
+        self.assertEqual(found["restated-goal"]["occurrences"], 2)
 
 
 class Secrets(InsightCase):
@@ -275,6 +315,9 @@ class Signals(InsightCase):
         self.assertEqual(signals.strength(3, 1), "recurring")
         self.assertEqual(signals.strength(2, 2), "recurring")
         self.assertEqual(signals.strength(5, 3), "strong")
+        # One short of either threshold is not strong.
+        self.assertEqual(signals.strength(5, 2), "recurring")
+        self.assertEqual(signals.strength(4, 3), "recurring")
 
 
 if __name__ == "__main__":

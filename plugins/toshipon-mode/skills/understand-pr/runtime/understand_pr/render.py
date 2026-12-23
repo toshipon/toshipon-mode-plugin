@@ -37,6 +37,8 @@ def permalink(bundle: dict, evidence: dict) -> str:
             if comment.get("id") == evidence.get("id") and comment.get("url"):
                 return comment["url"]
         return bundle["url"]
+    if source == "commit":
+        return f"https://github.com/{bundle['repo']}/commit/{evidence['oid']}"
     if source == "check":
         for check in bundle.get("checks", []):
             if check.get("name") == evidence.get("name") and check.get("url"):
@@ -76,11 +78,28 @@ def find_denied(value: object, terms: list[str]) -> list[str]:
     return sorted({term for term in terms if any(term in s for s in lowered)})
 
 
+def linked(item: dict, bundle: dict) -> dict:
+    """The item with a link on each piece of evidence, and on a comment who wrote it."""
+    writers = {c.get("id"): c.get("author") for c in bundle.get("comments", [])}
+    evidence = []
+    for entry in item.get("evidence") or []:
+        extra = {"url": permalink(bundle, entry)}
+        if entry.get("source") == "comment":
+            extra["by"] = writers.get(entry.get("id")) or ""
+        evidence.append({**entry, **extra})
+    return dict(item, evidence=evidence)
+
+
 def view(analysis: dict, bundle: dict, mode: str) -> dict:
-    claims = []
-    for claim in analysis.get("claims", []):
-        evidence = [dict(item, url=permalink(bundle, item)) for item in claim.get("evidence", [])]
-        claims.append(dict(claim, evidence=evidence))
+    claims = [linked(claim, bundle) for claim in analysis.get("claims", [])]
+    decisions = [
+        dict(
+            decision,
+            why=linked(decision["why"], bundle),
+            alternatives=[linked(alt, bundle) for alt in decision["alternatives"]],
+        )
+        for decision in analysis.get("decisions", [])
+    ]
     files = {f["path"]: f for f in bundle.get("files", [])}
     file_rows = []
     for entry in analysis.get("files", []):
@@ -115,7 +134,13 @@ def view(analysis: dict, bundle: dict, mode: str) -> dict:
     }
     unavailable = list(bundle.get("unavailable", [])) + list(analysis.get("unavailable", []))
     return dict(
-        analysis, claims=claims, files=file_rows, meta=meta, mode=mode, unavailable=unavailable
+        analysis,
+        claims=claims,
+        decisions=decisions,
+        files=file_rows,
+        meta=meta,
+        mode=mode,
+        unavailable=unavailable,
     )
 
 

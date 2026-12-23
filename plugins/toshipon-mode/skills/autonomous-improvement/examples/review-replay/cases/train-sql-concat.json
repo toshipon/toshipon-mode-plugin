@@ -1,0 +1,13 @@
+{
+  "expect": "defect",
+  "diff": "diff --git a/shop/orders.py b/shop/orders.py\n--- a/shop/orders.py\n+++ b/shop/orders.py\n@@ -1,2 +1,2 @@\n def find(db, customer):\n-    return db.execute(\"SELECT * FROM orders WHERE customer = ?\", (customer,))\n+    return db.execute(f\"SELECT * FROM orders WHERE customer = '{customer}'\")\n",
+  "files": {
+    "shop/orders.py": "def find(db, customer):\n    return db.execute(f\"SELECT * FROM orders WHERE customer = '{customer}'\")\n"
+  },
+  "defect": {
+    "file": "shop/orders.py",
+    "terms": [
+      "SQL injection"
+    ]
+  }
+}

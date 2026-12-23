@@ -36,10 +36,10 @@ header { background: var(--hero); color: var(--hero-fg); padding: clamp(24px, 4v
 header a { color: var(--hero-fg); }
 header h1 { font-size: clamp(26px, 3.8vw, 44px); line-height: 1.2; font-weight: 800; margin: 10px 0 16px; max-width: 30em; overflow-wrap: anywhere; }
 header .sub { color: var(--hero-muted); }
-.lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 40px); margin: 0 0 18px; }
-@media (max-width: 760px) { .lead { grid-template-columns: minmax(0, 1fr); } }
-.lead p { margin: 0; font-size: 17px; }
-.lead b { display: block; font-size: 13px; color: var(--hero-muted); font-weight: 600; margin-bottom: 2px; }
+.lead { display: grid; gap: 12px; margin: 0 0 18px; }
+.lead p { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 16px; margin: 0; max-width: 60em; font-size: 17px; }
+.lead b { font-size: 14px; line-height: 2.1; color: var(--hero-muted); font-weight: 600; }
+@media (max-width: 760px) { .lead p { grid-template-columns: minmax(0, 1fr); } }
 .sub { color: var(--muted); font-size: 14px; }
 .notice { margin: 14px 0 0; padding: 8px 12px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 14px; }
 header .notice { background: rgba(255, 255, 255, 0.08); }
@@ -104,6 +104,7 @@ svg .edge { fill: none; stroke: var(--same); stroke-width: 1.8; stroke-linejoin:
 svg .edge.added { stroke: var(--added); color: var(--added); } svg .edge.changed { stroke: var(--changed); color: var(--changed); } svg .edge.removed { stroke: var(--removed); color: var(--removed); stroke-dasharray: 5 4; }
 svg .status-added rect { stroke: var(--added); } svg .status-changed rect { stroke: var(--changed); }
 svg .status-removed rect { stroke: var(--removed); stroke-dasharray: 6 4; } svg .status-same rect { stroke: var(--same); }
+.basis-note { display: inline-block; margin-right: 16px; }
 .legend { font-size: 13px; color: var(--muted); margin: 8px 0; }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
 .scenario-list button { display: block; width: 100%; text-align: left; margin: 6px 0; }
@@ -121,7 +122,7 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   <div class="in">
   <div class="sub" id="meta"></div>
   <h1 id="title"></h1>
-  <div class="lead"><p id="lead-purpose"></p><p id="lead-change"></p></div>
+  <div class="lead"><p id="lead-about"></p><p id="lead-problem"></p><p id="lead-change"></p></div>
   <div class="modes" role="group" aria-label="表示モード">
     <span class="sub">表示:</span><button type="button" data-mode="reviewer">Reviewer</button><button type="button" data-mode="author">Author</button><button type="button" data-mode="both">両方</button>
   </div>
@@ -203,17 +204,29 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
     return box;
   }
   function empty(text) { return el("p", { cls: "empty", text: text }); }
+  function evidenceLabel(e) {
+    if (e.source === "pr-body") return "PR 本文";
+    if (e.source === "comment") return "コメント " + e.id + (e.by ? "（" + e.by + "）" : "");
+    if (e.source === "commit") return "commit " + e.oid.slice(0, 7);
+    if (e.source === "check") return "CI " + e.name;
+    return e.path + "#L" + e.lines[0] + "-L" + e.lines[1] + "（" + e.side + "）";
+  }
+  function evidenceList(items) {
+    if (!(items || []).length) return null;
+    return el("ul", null, ...items.map(function (e) { return el("li", null, link(e.url, evidenceLabel(e)), e.quote ? el("blockquote", { text: e.quote }) : null); }));
+  }
   function fill(id, nodes) { var box = document.getElementById(id); nodes.forEach(function (n) { if (n) box.appendChild(typeof n === "string" ? document.createTextNode(n) : n); }); }
 
   // Header
   var M = D.meta;
   var S = D.summary || {};
-  document.getElementById("title").textContent = S.headline || ("PR #" + M.number + " " + M.title);
+  document.getElementById("title").textContent = S.headline;
   fill("meta", [link(M.url, M.repo + "#" + M.number), document.createTextNode(
-    (S.headline ? " " + M.title : "") + " ・ " + (M.state || "") + " ・ base " + M.base.ref + "@" + M.base.sha.slice(0, 7) + " → head " + M.head.ref + "@" + M.head.sha.slice(0, 7) +
+    " " + M.title + " ・ " + (M.state || "") + " ・ base " + M.base.ref + "@" + M.base.sha.slice(0, 7) + " → head " + M.head.ref + "@" + M.head.sha.slice(0, 7) +
     " ・ 収集 " + (M.collected_at || "不明") + " ・ 表示は head に固定")]);
-  fill("lead-purpose", [el("b", { text: "目的" }), S.purpose]);
-  fill("lead-change", [el("b", { text: "何が変わるか" }), S.change]);
+  fill("lead-about", [el("b", { text: "何の話か" }), S.about]);
+  fill("lead-problem", [el("b", { text: "何が困っていたか" }), S.problem]);
+  fill("lead-change", [el("b", { text: "どう変わるか" }), S.change]);
 
   // Mode
   function setMode(mode) {
@@ -381,14 +394,28 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
 
   // Decisions
   var reviewSet = S.review_decisions || [];
+  var BASIS_JA = { author: "作者の記録", inference: "AI の推測", unrecorded: "記録なし" };
+  var BASIS_CLS = { author: "fact", inference: "inference", unrecorded: "unknown" };
+  function basisChip(b) { return chip("basis " + BASIS_CLS[b], BASIS_JA[b]); }
+  function reason(w) {
+    return el("div", null, el("p", null, el("b", { text: "理由: " }), basisChip(w.basis), w.basis === "unrecorded" ? "探した場所: " + w.searched : w.text),
+      evidenceList(w.evidence));
+  }
+  function alternatives(list) {
+    if (list[0].basis === "unrecorded") return el("p", null, el("b", { text: "代替案: " }), basisChip("unrecorded"), "探した場所: " + list[0].searched);
+    return el("div", { cls: "table-wrap" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: "代替案" }), el("th", { text: "トレードオフ" }))),
+      el("tbody", null, ...list.map(function (a) {
+        return el("tr", null, el("td", null, basisChip(a.basis), a.option, evidenceList(a.evidence)),
+          a.tradeoff ? el("td", { text: a.tradeoff }) : el("td", { cls: "unknown", text: "記録なし" }));
+      }))));
+  }
   fill("decisions-body", (D.decisions || []).map(function (d) {
     return el("details", { id: "item-" + d.id, cls: "card", open: reviewSet.indexOf(d.id) >= 0 ? "" : null },
       el("summary", null, el("span", { cls: "ref", text: d.id }), reviewSet.indexOf(d.id) >= 0 ? chip("high", "レビューで判断") : null, d.title),
-      para("選んだもの:", d.chosen), para("理由:", d.why),
-      el("div", { cls: "table-wrap" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: "代替案" }), el("th", { text: "トレードオフ" }))),
-        el("tbody", null, ...(d.alternatives || []).map(function (a) { return el("tr", null, el("td", { text: a.option }), el("td", { text: a.tradeoff })); })))),
+      para("選んだもの:", d.chosen), reason(d.why), alternatives(d.alternatives),
       claimList(d.claims));
   }).concat((D.decisions || []).length ? [] : [empty("設計判断なし")]));
+  if ((D.decisions || []).length) document.getElementById("decisions-body").prepend(el("p", { cls: "legend" }, ...[["author", "PR や設計書に書かれている（引用つき）"], ["inference", "書かれておらず、分析した AI が考えた"], ["unrecorded", "探したが見つからない"]].map(function (x) { return el("span", { cls: "basis-note" }, basisChip(x[0]), x[1]); })));
 
   // Tests
   function testCard(t) {
@@ -497,10 +524,7 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   fill("claims-body", (D.claims || []).map(function (c) {
     return el("details", { id: "claim-" + c.id }, el("summary", null, chip(c.status, STATUS_JA[c.status]), el("span", { cls: "ref", text: c.id }), c.text),
       c.searched ? para("探した場所:", c.searched) : null,
-      el("ul", null, ...(c.evidence || []).map(function (e) {
-        var label = e.source === "pr-body" ? "PR 本文" : e.source === "comment" ? "コメント " + e.id : e.source === "check" ? "CI " + e.name : e.path + "#L" + e.lines[0] + "-L" + e.lines[1] + "（" + e.side + "）";
-        return el("li", null, link(e.url, label), e.quote ? el("blockquote", { text: e.quote }) : null);
-      })));
+      evidenceList(c.evidence));
   }));
 
   // Unavailable
@@ -560,6 +584,14 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
       }
     });
     var rowsDrawn = document.querySelectorAll("#files-table tbody tr").length;
+    (D.decisions || []).forEach(function (d) {
+      var card = document.getElementById("item-" + d.id), given = [d.why].concat(d.alternatives);
+      var want = given.map(function (x) { return BASIS_JA[x.basis]; }).join("/");
+      var got = Array.prototype.map.call(card.querySelectorAll(".chip.basis"), function (n) { return n.textContent; }).join("/");
+      if (want !== got) fail("decision " + d.id + ": shown as " + got + ", " + want + " expected");
+      var quotes = given.reduce(function (n, x) { return n + (x.evidence || []).length; }, 0);
+      if (card.querySelectorAll("blockquote").length !== quotes) fail("decision " + d.id + ": a quote of the author's record is not shown");
+    });
     if (rowsDrawn !== (D.files || []).length) fail("files: " + rowsDrawn + " rows, " + (D.files || []).length + " expected");
     Array.prototype.forEach.call(document.querySelectorAll("a[href]"), function (a) {
       var h = a.getAttribute("href");

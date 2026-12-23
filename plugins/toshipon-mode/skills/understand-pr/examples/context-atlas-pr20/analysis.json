@@ -1,13 +1,15 @@
 {
-  "schema": "understand-pr/analysis@1",
+  "schema": "understand-pr/analysis@3",
   "pr": {
     "repo": "toshipon/context-atlas",
     "number": 20,
     "head": "929e3690bd071b70920a2e071d4fdb1c7bc001fc"
   },
   "summary": {
-    "purpose": ".atlas 配下のファイルに、検出した秘密を総当たりで復元できる hash を残さない。秘密そのものは以前から書かないが、その行・文書・語の hash が index・状態・sync ファイルに残っていた。",
-    "change": "秘密が検出された行・文書・語の hash を index・状態・sync から外す。hash の無い evidence は新しい状態 unverifiable として扱い、各コマンドと explorer が表示する。hash を値と誤認する規則を直し、規則の版を上げて次の index を全再構築させる。",
+    "headline": "パスワードなどの秘密が書かれた文書を索引にしても、検出できた秘密は、索引のファイルから割り出せなくなる。",
+    "about": "Context Atlas は、設計書やコードを読み込んで索引を作り、何がどこに書かれているかを根拠の行つきで調べられるようにする道具である。根拠の行が後から書き換わったと気づけるよう、索引には行の本文から計算した指紋（hash）を残している。この PR は、秘密が書かれた行の指紋の扱いを変える。",
+    "problem": "影響を受けるのは、パスワードなどの秘密が書かれた文書を索引にしている利用者である。秘密そのものは以前から索引に書いていなかったが、秘密を含む行や単語の指紋は残っていた。索引のファイルが他人の手に渡ると、その行の残りの文面を知っている人は、候補を 1 つずつ試して指紋と一致するものを探し、短い秘密を当てられた。",
+    "change": "秘密を検出した行・文書・単語の指紋を残さなくなり、その根拠は「書き換わったか確かめられない」と表示される。代わりに、秘密に見えるだけの行も含めて根拠の約 5% がこの扱いになり、変更に気づきにくくなる。検出の規則に掛からなかった秘密の指紋は、これまでどおり残る。",
     "review_decisions": [
       "d1",
       "d2",
@@ -569,7 +571,7 @@
     {
       "id": "r1",
       "severity": "medium",
-      "title": "未検出の秘密と宣言だけで伏せた値の行には hash が残る",
+      "title": "検出の規則に掛からなかった秘密などは、指紋がこれまでどおり残る",
       "detail": "この PR が守るのは規則が見つけた秘密だけ。規則に掛からない秘密と、sensitive・NoEcho の宣言だけで伏せた値の行 hash は残り、総当たりの対象のまま（ADR 0015 は open）。",
       "claims": [
         "c10",
@@ -579,7 +581,7 @@
     {
       "id": "r2",
       "severity": "medium",
-      "title": "過検出で 4.8% の evidence が検証不能になる",
+      "title": "秘密ではない行も巻き込まれ、根拠の約 5% で書き換わりに気づきにくくなる",
       "detail": "690 / 14,343 件が hash を失い、変更を hash で検知できなくなる。多くは秘密ではない行。status --changes はサイズと時刻で補う。",
       "claims": [
         "c8",
@@ -589,7 +591,7 @@
     {
       "id": "r3",
       "severity": "medium",
-      "title": "旧ビルドへのロールバックで index を読めない",
+      "title": "前の版の道具に戻すと、新しい索引を読めない",
       "detail": "旧ビルドは hash 欠落の index を不正と判断する。戻すときは旧ビルドで index を作り直す必要があるが、手順は書かれていない。",
       "claims": [
         "c13",
@@ -599,7 +601,7 @@
     {
       "id": "r4",
       "severity": "medium",
-      "title": "architecture.md の原則変更が owner 未レビュー",
+      "title": "設計の原則に例外を足したが、持ち主がまだ確認していない",
       "detail": "ADR 0189 は proposed。原則の 1 文に例外を足す判断はレビューで決める必要がある。",
       "claims": [
         "c6",
@@ -609,7 +611,7 @@
     {
       "id": "r5",
       "severity": "low",
-      "title": "再処理と実行時間の増加",
+      "title": "索引を作る時間と、作り直す文書が少し増える",
       "detail": "全実行 45 s → 51 s（1 回ずつの計測）。clone 直後の 2 回目は 532 文書を再処理。秘密を含む drive 文書は毎回再ダウンロード。",
       "claims": [
         "c12"
@@ -618,7 +620,7 @@
     {
       "id": "r6",
       "severity": "low",
-      "title": "抽出器の hash 誤りが秘密の文書では見えにくくなる",
+      "title": "文書を読み取る部品の計算違いが、秘密を含む文書では見つかりにくくなる",
       "detail": "evidence_mismatch の検査が、どちらかの hash が空のときは働かない（推論）。",
       "claims": [
         "c18",
@@ -628,7 +630,7 @@
     {
       "id": "r7",
       "severity": "low",
-      "title": "7 件の edge が失われる",
+      "title": "秘密と誤って判定された語の分、文書どうしのつながりが 7 件消える",
       "detail": "秘密と誤判定された語はリンクを作らない。fixture の edge は変わらない。",
       "claims": [
         "c9"
@@ -638,21 +640,73 @@
   "decisions": [
     {
       "id": "d1",
-      "title": "秘密が検出された行・文書・語の hash を持たない",
+      "title": "秘密を検出した行の指紋を、索引に残さなくてよいか（書き換わりに気づけなくなる）",
       "chosen": "hash を削除し、その evidence は hash による検証を諦める。",
-      "why": "行の残りが分かれば短い秘密は hash から総当たりできるため。index の形式は変えずに済む。",
+      "why": {
+        "basis": "author",
+        "text": "行の残りが分かる人は、短い秘密の候補を hash と一致するまで試せるため。",
+        "evidence": [
+          {
+            "source": "file",
+            "side": "head",
+            "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+            "lines": [
+              22,
+              23
+            ],
+            "quote": "Whoever knows the rest of a line can try values for a short secret until one hashes to it"
+          }
+        ]
+      },
       "alternatives": [
         {
+          "basis": "author",
           "option": "keyed hash（HMAC）に替える",
-          "tradeoff": "検証は続けられるが index 形式の変更が要り、鍵の置き場所の問題が残る（ADR 0015 で open）。snapshot は既にこの方式で、鍵は .atlas にある。"
+          "tradeoff": "hash から推測される穴は塞げるが、index の形式の変更になる。前の決定（ADR 0015）は、判断を仰ぐために見送った。",
+          "evidence": [
+            {
+              "source": "file",
+              "side": "head",
+              "path": "docs/adr/0015-terraform-across-directories-and-azure.md",
+              "lines": [
+                279,
+                280
+              ],
+              "quote": "A keyed hash would close it and is a change to the index format, so it is left for a ruling."
+            }
+          ]
         },
         {
+          "basis": "inference",
           "option": "全 evidence の hash をやめる",
           "tradeoff": "秘密の有無に依らず安全だが、全件で変化検知を失う。"
         },
         {
-          "option": "現状維持",
-          "tradeoff": "検証は全件続くが、検出済みの秘密が総当たりの対象に残る。"
+          "basis": "author",
+          "option": "現状維持（前の決定 ADR 0188 での扱い）",
+          "tradeoff": "検出済みの秘密が総当たりの対象に残る。",
+          "evidence": [
+            {
+              "source": "file",
+              "side": "head",
+              "path": "docs/adr/0188-a-document-with-a-secret-is-not-new-in-every-run.md",
+              "lines": [
+                66,
+                67
+              ],
+              "quote": "the index keeps the hash of the lines each evidence record cites, also of a line with a secret in it"
+            },
+            {
+              "source": "file",
+              "side": "head",
+              "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+              "lines": [
+                22,
+                23
+              ],
+              "quote": "Whoever knows the rest of a line can try values for a short secret until one hashes to it"
+            }
+          ]
         }
       ],
       "claims": [
@@ -663,15 +717,20 @@
     },
     {
       "id": "d2",
-      "title": "検証できない evidence を独立した状態 unverifiable にする",
+      "title": "指紋の無い根拠を「確かめられない」という別の状態として見せてよいか",
       "chosen": "fetched・stale と別の unverifiable を返し、verified に数えない。",
-      "why": "hash が無いのに fetched と言えば検証済みと誤解させ、stale と言えば誤警報になるため。",
+      "why": {
+        "basis": "inference",
+        "text": "ADR は fetched でも stale でもない結果にすると決めているが、理由は書いていない。hash が無いのに fetched と言えば検証済みと誤解させ、stale と言えば誤警報になるからだと考えられる。"
+      },
       "alternatives": [
         {
+          "basis": "inference",
           "option": "fetched 扱い",
           "tradeoff": "実装は小さいが、検証していないものを検証済みと数える。"
         },
         {
+          "basis": "inference",
           "option": "stale 扱い",
           "tradeoff": "安全側だが、毎回変更ありと誤報し、利用者が警告を無視するようになる。"
         }
@@ -685,11 +744,39 @@
       "id": "d3",
       "title": "hash の tag を as-of:<revision> に置き換える",
       "chosen": "秘密を含む・未読の項目は revision を tag にする。",
-      "why": "tag を消すと毎回新規として読み直すことになるため。revision は本文の hash ではない。",
+      "why": {
+        "basis": "author",
+        "text": "前回と同じ印が残るので、文書を読み直さずに済み、新規とも数えないため。",
+        "evidence": [
+          {
+            "source": "file",
+            "side": "head",
+            "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+            "lines": [
+              64,
+              65
+            ],
+            "quote": "the two are equal, and the document is not read and not new"
+          }
+        ]
+      },
       "alternatives": [
         {
-          "option": "tag を持たない",
-          "tradeoff": "安全だが、毎回全件を読み直す。"
+          "basis": "author",
+          "option": "tag を持たない（前の決定 ADR 0188 での、秘密を含む文書の扱い）",
+          "tradeoff": "その文書を毎回処理し直す。",
+          "evidence": [
+            {
+              "source": "file",
+              "side": "head",
+              "path": "docs/adr/0188-a-document-with-a-secret-is-not-new-in-every-run.md",
+              "lines": [
+                40,
+                41
+              ],
+              "quote": "It holds no hash, no tag, no record, no line and nothing a linker kept. The document is worked through in every run"
+            }
+          ]
         }
       ],
       "claims": [
@@ -700,11 +787,48 @@
       "id": "d4",
       "title": "sha256: の hash を値と見なさない（強い語の直後を除く）",
       "chosen": "規則の側で hash を除外し、パスの除外は設けない。",
-      "why": "誤検出を消しつつ、password の直後に置かれた hash 化パスワードは引き続き検出するため。",
+      "why": {
+        "basis": "author",
+        "text": "索引の点検が、定数の名前のそばにある hash を秘密の値と取り違えて失敗したため。password などの直後を除くのは、パスワードが hash の形で置かれることがあるため。",
+        "evidence": [
+          {
+            "source": "file",
+            "side": "head",
+            "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+            "lines": [
+              27,
+              29
+            ],
+            "quote": "is the name of a constant, its line and the hash of that line. The rule `worded-value` takes a value within two words of a word such as `key`, and took the hash for one."
+          },
+          {
+            "source": "file",
+            "side": "head",
+            "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+            "lines": [
+              69,
+              69
+            ],
+            "quote": "except right after a word such as `password`, where a password may be kept as its hash"
+          }
+        ]
+      },
       "alternatives": [
         {
+          "basis": "author",
           "option": "状態ファイルのパスを検査対象から外す",
-          "tradeoff": "簡単だが、そのファイルに本物の秘密が入っても見逃す。"
+          "evidence": [
+            {
+              "source": "file",
+              "side": "head",
+              "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+              "lines": [
+                70,
+                71
+              ],
+              "quote": "No path is exempt."
+            }
+          ]
         }
       ],
       "claims": [
@@ -714,11 +838,37 @@
     },
     {
       "id": "d5",
-      "title": "規則の版を上げ、次の atlas index で全再構築させる",
+      "title": "次に索引を更新するとき、全文書を作り直させてよいか",
       "chosen": "旧 index は読めるまま、doctor が secret-rules で失敗して再構築を促す。",
-      "why": "古い index に残った hash を確実に消すには全再構築が要るため。",
+      "why": {
+        "basis": "author",
+        "text": "秘密を探す規則が変わったため。前の規則で作った索引は書き直す、と決めている。",
+        "evidence": [
+          {
+            "source": "file",
+            "side": "head",
+            "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+            "lines": [
+              72,
+              72
+            ],
+            "quote": "An index of other rules is written again."
+          },
+          {
+            "source": "file",
+            "side": "head",
+            "path": "docs/adr/0189-no-hash-of-a-detected-secret.md",
+            "lines": [
+              73,
+              73
+            ],
+            "quote": "says why (\"the rules secrets are looked for by changed\")"
+          }
+        ]
+      },
       "alternatives": [
         {
+          "basis": "inference",
           "option": "読み込み時に hash だけ消す移行",
           "tradeoff": "再構築は不要だが、どの行に秘密があるかは本文を読み直さないと決まらない。"
         }
