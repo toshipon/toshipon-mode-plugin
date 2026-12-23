@@ -87,6 +87,28 @@ class Validation(RepoCase):
         analysis = self.changed(lambda a: a["tests"][1].pop("command"))
         self.assertTrue(any("'command'" in e for e in self.errors(analysis)))
 
+    def test_the_overview_says_what_it_is_about_what_was_wrong_and_what_changes(self):
+        for key in ("headline", "about", "problem", "change"):
+            with self.subTest(key):
+                analysis = self.changed(lambda a, key=key: a["summary"].pop(key))
+                self.assertIn(f"summary: '{key}' must be non-empty text", self.errors(analysis))
+
+    def test_the_overview_does_not_lean_on_names_only_the_repository_knows(self):
+        for name in ("ADR 0189", "§5.2", "--deny-terms", "content_hash", "app/config.py", "d1"):
+            with self.subTest(name):
+                bare = self.changed(lambda a, n=name: a["summary"].update(problem=f"{n} が古い。"))
+                self.assertTrue(
+                    any(e.startswith(f"summary.problem: {name!r}") for e in self.errors(bare))
+                )
+                for gloss in (f"設定の記録（{name}）が古い。", f"The record ({name}) is old."):
+                    glossed = self.changed(lambda a, g=gloss: a["summary"].update(problem=g))
+                    self.assertEqual(self.errors(glossed), [])
+
+    def test_plain_words_that_look_technical_pass_in_the_overview(self):
+        text = "Node.js と S3 を使う CI/CD で、SHA-256 の計算と 24/7 の監視が HTTP 500 で止まる。"
+        analysis = self.changed(lambda a: a["summary"].update(problem=text))
+        self.assertEqual(self.errors(analysis), [])
+
     def test_infrastructure_changes_name_every_area(self):
         def mutate(a):
             a["iac"] = {"applies": True, "areas": [{"area": "iam", "finding": "none"}]}
@@ -100,12 +122,12 @@ class Rendering(RepoCase):
     def test_text_of_the_pr_cannot_close_the_data_or_run_script(self):
         hostile = "</script><img src=x onerror=alert(1)><!--"
         self.bundle["title"] = hostile
-        analysis = self.changed(lambda a: a["summary"].update(purpose=hostile))
+        analysis = self.changed(lambda a: a["summary"].update(problem=hostile))
         page, _ = render(analysis, self.bundle)
         self.assertNotIn(hostile, page)
         self.assertNotIn("<img src=x", page)
         data = json.loads(embedded(page))
-        self.assertEqual(data["summary"]["purpose"], hostile)
+        self.assertEqual(data["summary"]["problem"], hostile)
         self.assertEqual(check.static_check(page)["errors"], [])
 
     def test_secrets_are_masked_before_they_reach_the_page(self):
@@ -293,7 +315,7 @@ class EveryRuleRefuses(RepoCase):
     """Each broken analysis is refused with a message that names the rule."""
 
     CASES = {
-        "must be 'understand-pr/analysis@1'": lambda a: a.update(schema="x"),
+        "must be 'understand-pr/analysis@2'": lambda a: a.update(schema="x"),
         "is not example/tidepool#7": lambda a: a["pr"].update(number=8),
         "status must be one of": lambda a: a["claims"][0].update(status="maybe"),
         "evidence must be a list": lambda a: a["claims"][0].update(evidence="x"),

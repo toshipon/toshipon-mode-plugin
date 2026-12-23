@@ -161,7 +161,7 @@ AI のセッションを切り替えたとき、PR のレビューに戻った�
 
 `/toshipon-mode:review-context-recovery <PR 番号>` は、レビューコメントを 1 件ずつ扱います。agent が、もとの意図と今の実装の違い、レビュアーの懸念、失敗のシナリオ、影響範囲、直し方と代案を、ファイル・revision・コメントを引いて説明し、理解を確かめる問いを 1 つ出して、利用者の答えを待ちます。script は、説明の引用が出典のその revision に実在するかを照合し、まとめが記録されるまで次のコメントに進ませません。コメントの resolve、コードの変更、デプロイは行いません。
 
-`/toshipon-mode:understand-pr [PR 番号]` は、レビューの前に PR 全体を理解するためのものです。agent が書いた分析を、script が全変更ファイルの網羅と引用の実在で照合してから、外部通信をしない 1 枚の HTML に描きます。最初の画面で目的・変更・主要リスク・判断すべきことが分かり、構成図の Before/After、障害シナリオによる影響範囲の強調、PR 記載のテストと独立検証の区別、Author 向けのクイズを持ちます。
+`/toshipon-mode:understand-pr [PR 番号]` は、レビューの前に PR 全体を理解するためのものです。agent が書いた分析を、script が全変更ファイルの網羅と引用の実在で照合してから、外部通信をしない 1 枚の HTML に描きます。最初の画面の概要は、リポジトリを知らない人に向けて「何の話か・何が困っていたか・どう変わるか」の順に書き、続けて主要リスクと判断すべきことを並べます。構成図の Before/After、障害シナリオによる影響範囲の強調、PR 記載のテストと独立検証の区別、Author 向けのクイズを持ちます。
 
 `/toshipon-mode:project-context-explorer` は、entity の id・種類・1 行の説明・設定の path・出典の locator・revision・hash・関係だけを索引にします。問いが来たら関係を上限付きでたどり、取得手順を返します。理由を書いた出典が無い設定値、食い違う決定、索引を作ったあとに変わった参照は、埋めずに欠落として出します。Overview、Deep Dive、Learning の 3 つの mode があり、新しいセッションに貼る context packet と、通信をしない 1 ファイルの HTML explorer を作れます。sre-harness の Decision / Requirement Registry があれば、決定と要求はそこから取り込みます。
 

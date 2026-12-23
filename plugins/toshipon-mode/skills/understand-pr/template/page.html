@@ -36,10 +36,10 @@ header { background: var(--hero); color: var(--hero-fg); padding: clamp(24px, 4v
 header a { color: var(--hero-fg); }
 header h1 { font-size: clamp(26px, 3.8vw, 44px); line-height: 1.2; font-weight: 800; margin: 10px 0 16px; max-width: 30em; overflow-wrap: anywhere; }
 header .sub { color: var(--hero-muted); }
-.lead { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(16px, 3vw, 40px); margin: 0 0 18px; }
-@media (max-width: 760px) { .lead { grid-template-columns: minmax(0, 1fr); } }
-.lead p { margin: 0; font-size: 17px; }
-.lead b { display: block; font-size: 13px; color: var(--hero-muted); font-weight: 600; margin-bottom: 2px; }
+.lead { display: grid; gap: 12px; margin: 0 0 18px; }
+.lead p { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 16px; margin: 0; max-width: 60em; font-size: 17px; }
+.lead b { font-size: 14px; line-height: 2.1; color: var(--hero-muted); font-weight: 600; }
+@media (max-width: 760px) { .lead p { grid-template-columns: minmax(0, 1fr); } }
 .sub { color: var(--muted); font-size: 14px; }
 .notice { margin: 14px 0 0; padding: 8px 12px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 14px; }
 header .notice { background: rgba(255, 255, 255, 0.08); }
@@ -121,7 +121,7 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   <div class="in">
   <div class="sub" id="meta"></div>
   <h1 id="title"></h1>
-  <div class="lead"><p id="lead-purpose"></p><p id="lead-change"></p></div>
+  <div class="lead"><p id="lead-about"></p><p id="lead-problem"></p><p id="lead-change"></p></div>
   <div class="modes" role="group" aria-label="表示モード">
     <span class="sub">表示:</span><button type="button" data-mode="reviewer">Reviewer</button><button type="button" data-mode="author">Author</button><button type="button" data-mode="both">両方</button>
   </div>
@@ -208,12 +208,13 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   // Header
   var M = D.meta;
   var S = D.summary || {};
-  document.getElementById("title").textContent = S.headline || ("PR #" + M.number + " " + M.title);
+  document.getElementById("title").textContent = S.headline;
   fill("meta", [link(M.url, M.repo + "#" + M.number), document.createTextNode(
-    (S.headline ? " " + M.title : "") + " ・ " + (M.state || "") + " ・ base " + M.base.ref + "@" + M.base.sha.slice(0, 7) + " → head " + M.head.ref + "@" + M.head.sha.slice(0, 7) +
+    " " + M.title + " ・ " + (M.state || "") + " ・ base " + M.base.ref + "@" + M.base.sha.slice(0, 7) + " → head " + M.head.ref + "@" + M.head.sha.slice(0, 7) +
     " ・ 収集 " + (M.collected_at || "不明") + " ・ 表示は head に固定")]);
-  fill("lead-purpose", [el("b", { text: "目的" }), S.purpose]);
-  fill("lead-change", [el("b", { text: "何が変わるか" }), S.change]);
+  fill("lead-about", [el("b", { text: "何の話か" }), S.about]);
+  fill("lead-problem", [el("b", { text: "何が困っていたか" }), S.problem]);
+  fill("lead-change", [el("b", { text: "どう変わるか" }), S.change]);
 
   // Mode
   function setMode(mode) {
