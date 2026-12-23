@@ -31,8 +31,6 @@ MACH_SERVICES = [
     "com.apple.system.logger",
     "com.apple.logd",
     "com.apple.bsd.dirhelper",
-    "com.apple.trustd.agent",
-    "com.apple.SecurityServer",
 ]
 SANDBOX_PROFILE = (
     "(version 1)(allow default)(deny network*)(deny appleevent-send)(deny lsopen)(deny job-creation)"
