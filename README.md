@@ -70,6 +70,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 - `arena`: 同一タスクに対して複数候補を並列生成し、最良の候補に他の優れた部分を統合します。
 - `interrogate`: 複数モデルティアの敵対者がコード変更や設計を壊しにかかり、実行で証明された所見だけを返します。
 - `blast-radius`: 変更の影響範囲を評価します。
+- `predict-then-run`: 変更や入力の結果を利用者が先に予想し、AI が使い捨ての写しの中で実際に動かして、差を説明します。写しの外への書き込みと通信は止めます（macOS の `sandbox-exec` か Linux の `bwrap` が必要）。`/toshipon-mode:predict-then-run <試したいこと>` で起動します。
 - `web-perf`: Core Web Vitals などの Web パフォーマンスを分析します。
 - `tdd`: テスト駆動開発のガイドラインです。
 - `commit-rules`: コミット規約と変更管理のガイドラインです。
@@ -138,7 +139,7 @@ APM でインストールした場合は、公開されている取得元があ�
 
 ## 注意: skill の二重ロードについて
 
-このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`socratic-pr-review`、`explain-back`、`understand-pr`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
+このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`socratic-pr-review`、`explain-back`、`predict-then-run`、`understand-pr`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
 
 ## 成果物と Harness の継続改善
 
