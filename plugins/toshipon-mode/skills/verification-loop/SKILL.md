@@ -28,10 +28,13 @@ git rev-parse --verify "origin/$default_branch" >/dev/null 2>&1 || git fetch ori
 | `template.yaml` / `*.cfn.yml` / `cfn/` など CloudFormation テンプレート | CloudFormation | `cfn-lint`。変更したスタックは、検証環境で change set を作って差分を読む（`aws cloudformation create-change-set` → `describe-change-set`）。`deploy` と change set の実行は承認ゲートの対象 |
 | `*.tf` | Terraform | `terraform fmt -check`、`terraform validate`、`terraform plan` の差分。`apply` は承認ゲートの対象 |
 | `SKILL.md` / `.claude-plugin/` | Claude Code plugin | `claude plugin validate .`。リポジトリに独自の検証スクリプトがあればそれも |
+| `.atlas/config.json` | Context Atlas | `python3 <この skill のディレクトリ>/scripts/atlas-rules.py`。ADR の規則と実装の食い違いを報告するだけで、判定には使わない |
 
 判定できない場合は、検証コマンドをユーザーに 1 回だけ聞き、以降はそれを使う。
 
 IaC の差分は、ファイルの diff ではなく**レンダリング後の差分**（change set、plan）で読む。テンプレートの diff が小さくても、パラメータやマクロの展開で実リソースの差分が大きくなることがある。置換（Replacement）や削除が含まれていたら、Issues に必ず書く。
+
+`atlas-rules.py` は `atlas index` のあとに `atlas rules --check` を走らせる。食い違いがあっても NOT READY にしない。食い違いごとに、この diff によるものか、前からあるものかを 1 文で添える。ADR の文を直すか実装を直すかは人が決めるので、ここでは直さない。`atlas` が無い環境や `.atlas/config.json` が無いリポジトリでは script は何も出さず、報告の `ADR rules` の行も省く。
 
 ## Step 1. Build
 
@@ -82,6 +85,7 @@ Types:     PASS | FAIL (X errors, trunk: Y) | n/a
 Lint:      PASS | FAIL (X warnings) | n/a
 Tests:     PASS | FAIL (X/Y passed) | PARTIAL (変更分のみ、全体は CI)
 IaC diff:  PASS (置換・削除なし) | REVIEW (置換 X / 削除 Y) | n/a
+ADR rules: 食い違い X 件（場所。判定には使わない）| 未確認（理由）
 Secrets:   PASS | FAIL (X hits)
 Diff:      X files changed, 意図しないファイル: なし | <一覧>
 
