@@ -51,7 +51,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Skills
 
-- `socratic-pr-review`: PR の目的・設計意図・動作・障害時の挙動を一問ずつ対話して理解する読み取り専用 skill。`/toshipon-mode:socratic-pr-review [PR 番号 | URL] [--depth quick|deep]` で起動します。理解確認は技術レビューや承認の代わりではありません。
+- `socratic-pr-review`: PR の目的・設計意図・動作・障害時の挙動を一問ずつ対話して理解する読み取り専用 skill。3 か月後に壊れたと仮定して原因を考える問いも出します。`/toshipon-mode:socratic-pr-review [PR 番号 | URL] [--depth quick|deep]` で起動します。理解確認は技術レビューや承認の代わりではありません。
 
 - `explain-back`: 機能・ファイル・PR を利用者が自分の言葉で説明し、AI が聞き手として、コードとテストに照らした抜けと誤りを `file:line` つきで返します。PR がなくても使えます。読み取り専用です。`/toshipon-mode:explain-back <機能名 | ファイル | PR>` で起動します。
 - `autonomous-improvement`: 成果物を、仮説・実行・評価・採否の台帳を残しながら反復改善します。採否は決定論的な評価で決め、停滞と完了時には独立監査にかけます。使い方は [専用 README](plugins/toshipon-mode/skills/autonomous-improvement/README.md) を参照してください。
