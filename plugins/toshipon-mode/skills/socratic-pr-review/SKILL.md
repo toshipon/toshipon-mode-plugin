@@ -52,6 +52,7 @@ disable-model-invocation: true
 ## 境界
 
 - コード変更、PR 投稿、approve、merge、デプロイ、外部への資料送信を行わない。
+- 利用者が先に全体を説明し、その抜けを指摘してもらう進め方は explain-back の責務とする。
 - PR 全体の視覚的説明は understand-pr、個別レビューコメントの理解は review-context-recovery、技術的な欠陥の独立検証は interrogate 等の責務とする。
 - 本 skill は対話による理解支援であり、承認ゲートやツール権限の強制機構ではない。
 
