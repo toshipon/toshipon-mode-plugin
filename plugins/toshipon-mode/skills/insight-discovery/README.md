@@ -88,6 +88,8 @@ classification: synthetic
 
 見出しは業務の key（半角英数字と `_.:-`）と、任意の分野です。項目の `[種類]` は friction、retry、failure、manual_intervention、constraint、review_finding、hypothesis_outcome、unexpected_success、user_note のどれかで、`:` の後ろに集計用の label を付けられます。同じ label が複数の業務に現れると、業務をまたぐ信号として数えられます。
 
+人が助けて成功した作業は、`/toshipon-mode:correct` が同じ形で `~/.local/state/ai-harness/insight/manual/human-help.md` に書きます。種類は `manual_intervention`、label は `restated-goal`、`missing-material`、`repeated-check`、`stopped-risky-action`、`value-judgment` の 5 つだけです。意味は [correct.md](../../commands/correct.md) の表にあります。集計に入れるには `insight ingest --source manual --path <そのファイル>` を実行します。同じ作業の同じ本文は 1 件と数えます。`value-judgment` は人に残す判断なので、件数が多くても自動化の候補として扱いません。
+
 「業務」の単位は adapter で違います。`manual` は見出しに書いた key、`ledger` は改善 run とプロジェクト、`claude_insights` は goal の分類、`review` は指摘ファイル（PR）、`sre_harness` は run です。`ledger`、`review`、`sre_harness` では、同じ仕事の中の run 2 回や PR 2 本も「2 つの業務」と数えられます。業務をまたぐ共通構造として扱いたい記録は、`manual` で業務の key を付けて渡すのが確実です。`loop-engineering` や hdd の仮説は、この形に書き出して読ませます。
 
 ### ほかの harness の失敗（`sre_harness`）
