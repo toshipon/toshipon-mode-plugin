@@ -109,6 +109,60 @@ class Validation(RepoCase):
         analysis = self.changed(lambda a: a["summary"].update(problem=text))
         self.assertEqual(self.errors(analysis), [])
 
+    def test_a_reason_or_an_alternative_without_a_basis_is_refused(self):
+        def drop(a):
+            a["decisions"][0]["why"].pop("basis")
+            a["decisions"][0]["alternatives"][0].pop("basis")
+
+        errors = self.errors(self.changed(drop))
+        for where in ("decisions[0] d1 why", "decisions[0] d1 alternatives[0]"):
+            self.assertTrue(any(e.startswith(f"{where}: basis must be") for e in errors), errors)
+        bare = self.changed(lambda a: a["decisions"][0].update(why="Peak is 45 s."))
+        self.assertTrue(any("'why' must be an object" in e for e in self.errors(bare)))
+
+    def test_an_invented_reason_cannot_pass_as_the_authors(self):
+        made_up = "The supplier asked for 60 seconds in the contract."
+
+        def without_source(a):
+            a["decisions"][0]["why"] = {"basis": "author", "text": made_up}
+            a["decisions"][0].pop("claims")
+
+        def with_a_made_up_quote(a):
+            a["decisions"][0]["why"]["text"] = made_up
+            a["decisions"][0]["why"]["evidence"][0]["quote"] = made_up
+
+        self.assertEqual(
+            self.errors(self.changed(without_source)),
+            ["decisions[0] d1 why: the author's record must be quoted in 'evidence'"],
+        )
+        errors = self.errors(self.changed(with_a_made_up_quote))
+        self.assertTrue(
+            any("decisions[0] d1 why evidence[0]: quote is not in" in e for e in errors)
+        )
+
+    def test_an_invented_alternative_cannot_pass_as_the_authors(self):
+        analysis = self.changed(
+            lambda a: a["decisions"][0]["alternatives"][1].update(basis="author")
+        )
+        self.assertEqual(
+            self.errors(analysis),
+            ["decisions[0] d1 alternatives[1]: the author's record must be quoted in 'evidence'"],
+        )
+
+    def test_what_is_not_recorded_may_stay_empty_but_says_where_it_looked(self):
+        analysis = self.changed(lambda a: a["decisions"][0]["alternatives"][0].pop("tradeoff"))
+        self.assertEqual(self.errors(analysis), [])
+        for key in ("why", "alternatives"):
+            with self.subTest(key):
+
+                def forget(a, key=key):
+                    item = a["decisions"][1][key]
+                    (item if key == "why" else item[0]).pop("searched")
+
+                self.assertTrue(
+                    any("'searched' must be" in e for e in self.errors(self.changed(forget)))
+                )
+
     def test_infrastructure_changes_name_every_area(self):
         def mutate(a):
             a["iac"] = {"applies": True, "areas": [{"area": "iam", "finding": "none"}]}
@@ -146,11 +200,24 @@ class Rendering(RepoCase):
         data = json.loads(embedded(page))
         urls = [e["url"] for c in data["claims"] for e in c["evidence"] if e["source"] == "file"]
         urls += [f["url"] for f in data["files"]]
+        urls += [e["url"] for e in data["decisions"][0]["why"]["evidence"]]
         self.assertTrue(urls)
         for url in urls:
             self.assertRegex(url, r"/blob/[0-9a-f]{40}/")
         deleted = next(f for f in data["files"] if f["path"] == "app/old.py")
         self.assertIn(self.shas["base"], deleted["url"])
+
+    def test_a_quote_of_the_author_links_to_the_commit_or_names_who_commented(self):
+        comment = {"source": "comment", "id": 11, "quote": "enough at month end"}
+        analysis = self.changed(
+            lambda a: a["decisions"][0]["alternatives"][0]["evidence"].append(comment)
+        )
+        page, _ = render(analysis, self.bundle)
+        commit, comment = json.loads(embedded(page))["decisions"][0]["alternatives"][0]["evidence"]
+        self.assertEqual(
+            commit["url"], f"https://github.com/example/tidepool/commit/{self.shas['head']}"
+        )
+        self.assertEqual((comment["url"][-4:], comment["by"]), ("#c11", "reviewer"))
 
     def test_render_refuses_an_analysis_that_does_not_validate(self):
         work = self.write_work(self.changed(lambda a: a["files"].pop()))
@@ -242,7 +309,7 @@ class Collect(RepoCase):
                 {"path": "app/old.py", "additions": 0, "deletions": 1},
                 {"path": "docs/adr/0001-longer-timeout.md", "additions": 5, "deletions": 0},
             ],
-            "commits": [],
+            "commits": [{"oid": "a" * 40, "messageHeadline": "Raise", "messageBody": "Peak."}],
             "reviews": [],
             "statusCheckRollup": [],
         }
@@ -271,6 +338,9 @@ class Collect(RepoCase):
             {"app/config.py": "M", "app/old.py": "D", "docs/adr/0001-longer-timeout.md": "A"},
         )
         self.assertEqual(bundle["comments"][0]["id"], 5)
+        self.assertEqual(
+            bundle["commits"], [{"oid": "a" * 40, "headline": "Raise", "body": "Peak."}]
+        )
         self.assertIn("docs/adr/0001-longer-timeout.md", bundle["linked_docs"])
         self.assertIn(
             {"what": "CI checks", "why": "the PR reports no checks"}, bundle["unavailable"]
@@ -315,7 +385,7 @@ class EveryRuleRefuses(RepoCase):
     """Each broken analysis is refused with a message that names the rule."""
 
     CASES = {
-        "must be 'understand-pr/analysis@2'": lambda a: a.update(schema="x"),
+        "must be 'understand-pr/analysis@3'": lambda a: a.update(schema="x"),
         "is not example/tidepool#7": lambda a: a["pr"].update(number=8),
         "status must be one of": lambda a: a["claims"][0].update(status="maybe"),
         "evidence must be a list": lambda a: a["claims"][0].update(evidence="x"),
@@ -342,6 +412,33 @@ class EveryRuleRefuses(RepoCase):
         "list the main risks": lambda a: a.update(risks=[]),
         "severity must be one of": lambda a: a["risks"][0].update(severity="huge"),
         "name at least one alternative": lambda a: a["decisions"][0].update(alternatives=[]),
+        "say that none is recorded": lambda a: a["decisions"][0].update(alternatives="none"),
+        "alternatives[0]: must be an object": lambda a: a["decisions"][0].update(
+            alternatives=["Retry"]
+        ),
+        "alternatives[1]: 'tradeoff' must be non-empty": lambda a: a["decisions"][0][
+            "alternatives"
+        ][1].pop("tradeoff"),
+        "'unrecorded' stands alone": lambda a: a["decisions"][1]["alternatives"].append(
+            {"basis": "inference", "option": "Keep it", "tradeoff": "Dead code stays"}
+        ),
+        "'text' must be left out": lambda a: a["decisions"][1]["why"].update(text="It was dead."),
+        "only the author's record carries evidence": lambda a: a["decisions"][0]["why"].update(
+            basis="inference"
+        ),
+        "why: evidence must be a list": lambda a: a["decisions"][0]["why"].update(evidence="x"),
+        "why evidence[0]: must be an object": lambda a: a["decisions"][0]["why"].update(
+            evidence=["x"]
+        ),
+        "holds no words of the author": lambda a: a["decisions"][0]["why"].update(
+            evidence=[{"source": "check", "name": "test"}]
+        ),
+        "is not a commit of this PR": lambda a: a["decisions"][0]["alternatives"][0]["evidence"][
+            0
+        ].update(oid="0" * 40),
+        "quote is not in the message of commit": lambda a: a["decisions"][0]["alternatives"][0][
+            "evidence"
+        ][0].update(quote="something else"),
         "'affected' refers to unknown id": lambda a: a["scenarios"][0]["affected"].append("x"),
         "kind must be one of ('claimed'": lambda a: a["tests"][0].update(kind="vibes"),
         "a claimed result must cite": lambda a: a["tests"][0].update(claims=[]),
