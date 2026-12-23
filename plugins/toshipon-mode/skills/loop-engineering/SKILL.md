@@ -1,6 +1,6 @@
 ---
 name: loop-engineering
-description: 仮説検証のループを自律で回す。1 tick で 1 判断だけ進め、実装・テスト・マージ・デプロイ・計測・判定・仮説へのフィードバックを閉じる。BUILD できる draft が無いとき（尽きたとき、または計測中の metric と重なって待っているとき）はペルソナを足してインタビューし新しい仮説を作る。Use when setting up or running an autonomous hypothesis-validation loop for a product, scheduling recurring claude -p cycles, or asking what the next loop tick will do.
+description: 仮説検証のループを自律で回す。1 tick で 1 判断だけ進め、実装・テスト・マージ・デプロイ・計測・判定・仮説へのフィードバックを閉じる。BUILD できる draft が無いとき（尽きたとき、または計測中の metric と重なって待っているとき）は既存のペルソナでインタビューし新しい仮説を作る。Use when setting up or running an autonomous hypothesis-validation loop for a product, scheduling recurring claude -p cycles, or asking what the next loop tick will do.
 ---
 
 # loop engineering
@@ -285,9 +285,12 @@ FIX は record を動かさないが、コードを変えるので ship する�
 1 本ずつ measuring に入る前提で `change_summary` を書く。
 
 1. 既存の全 record と journal を読む。同じ問いを二度立てない。
-2. 既存ペルソナを見る。埋まっていない面を 1 つ選び、1 体足す。職業、goals、frustrations、
-   behaviors を埋める。ペルソナとインタビューの置き場所は repo の CLAUDE.md が決める（下の
-   「外部の記録面」）。
+2. 既存ペルソナを見て、これから観測する面に一番近い 1 体を選んで使う。INTERVIEW のたびに足さない。
+   tick ごとに 1 体足すと、ある repo の product loop では 2 か月で 204 体が溜まり、人が読めなくなった
+   （2026-12）。既存のどれも合わない面だけ、repo がペルソナを作るツールを `mcp_tools` で許していれば
+   1 体足し、職業、goals、frustrations、behaviors を埋める。許していなければ journal の `要対応` に
+   「足したいペルソナ」として書く。ペルソナとインタビューの置き場所は repo の CLAUDE.md が決める
+   （下の「外部の記録面」）。
 3. **実際の surface を観測する。** 対話なら `claude-in-chrome` か `superset:browser` で操作する。
    headless なら `surface_url` に WebFetch する。認証の裏にあって届かないなら、リポジトリの
    dev サーバを起動して同じ route を叩く。画面を一度も見ずに書いたインタビューは作文であり、
