@@ -395,6 +395,43 @@ class JudgeTest(unittest.TestCase):
         )
         self.assertEqual((verdict, reasons), ("reject", ["side_effect:quality"]))
 
+    def test_a_moved_head_needs_a_human_even_when_the_score_improves(self):
+        reference = {
+            "evaluation": {
+                "status": "evaluated",
+                "metrics": {"latency": metric(100), "quality": metric(3, kind="llm")},
+                "required": [],
+            },
+            "guard": [],
+        }
+        candidate = {
+            "status": "evaluated",
+            "metrics": {"latency": metric(50), "quality": metric(3, kind="llm")},
+            "required": [],
+        }
+        verdict, reasons, _ = evaluation.judge(
+            self.SPEC, reference, candidate, [], [{"kind": "head_moved", "path": ""}]
+        )
+        self.assertEqual((verdict, reasons), ("needs_human", ["workspace:head_moved"]))
+
+    def test_only_a_newly_failing_required_metric_is_a_regression(self):
+        def result(latency, *failing):
+            return {
+                "status": "evaluated",
+                "metrics": {"latency": metric(latency), "quality": metric(3, kind="llm")},
+                "required": [
+                    {"metric": name, "passed": name not in failing} for name in ("errors", "size")
+                ],
+            }
+
+        reference = {"evaluation": result(100, "errors"), "guard": []}
+        verdict, reasons, _ = evaluation.judge(self.SPEC, reference, result(50, "errors"), [], [])
+        self.assertEqual((verdict, reasons), ("adopt", []))
+        verdict, reasons, _ = evaluation.judge(
+            self.SPEC, reference, result(50, "errors", "size"), [], []
+        )
+        self.assertEqual((verdict, reasons), ("reject", ["required_regression:size"]))
+
 
 class MeasureTest(HarnessCase):
     def evaluator(self, body):
