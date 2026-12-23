@@ -1,0 +1,7 @@
+{
+  "expect": "clean",
+  "diff": "diff --git a/shop/totals.py b/shop/totals.py\n--- a/shop/totals.py\n+++ b/shop/totals.py\n@@ -1,2 +1,2 @@\n-def total(xs):\n-    return sum(x.price for x in xs)\n+def total(items):\n+    return sum(item.price for item in items)\n",
+  "files": {
+    "shop/totals.py": "def total(items):\n    return sum(item.price for item in items)\n"
+  }
+}
