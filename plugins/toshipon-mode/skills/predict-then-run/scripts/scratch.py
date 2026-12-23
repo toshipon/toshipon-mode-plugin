@@ -190,6 +190,8 @@ def isolated(scratch: Path, objects: str, command: list[str]) -> list[str]:
                 "--unshare-pid",
                 "--unshare-ipc",
             ),
+            # 隠した場所への書き込みを、黙って消さずに失敗させる。写しの bind には効かない。
+            *("--remount-ro", "/tmp", "--remount-ro", "/var/tmp"),
             *("--die-with-parent", "--", *command),
         ]
     raise Refused("写しの外への書き込みと通信を止める道具（sandbox-exec か bwrap）が無いので、動かしません")
