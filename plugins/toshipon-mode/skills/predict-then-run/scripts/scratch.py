@@ -23,6 +23,28 @@ MARKER = "scratch.json"
 # clone と checkout で、利用者の hook と LFS の download を動かさない。
 GIT = ["git", "--no-optional-locks", "-c", "core.hooksPath=/dev/null"]
 
+# git や言語の実行環境が起動に使う service だけを残す。ほかの process に仕事を頼む道を塞ぐ。
+MACH_SERVICES = [
+    "com.apple.system.opendirectoryd.libinfo",
+    "com.apple.system.opendirectoryd.membership",
+    "com.apple.system.notification_center",
+    "com.apple.system.logger",
+    "com.apple.logd",
+    "com.apple.bsd.dirhelper",
+    "com.apple.trustd.agent",
+    "com.apple.SecurityServer",
+]
+SANDBOX_PROFILE = (
+    "(version 1)(allow default)(deny network*)(deny appleevent-send)(deny lsopen)(deny job-creation)"
+    "(deny signal (target others))(allow signal (target same-sandbox))"
+    "(deny mach-register)(deny mach-lookup)"
+    + "".join(f'(allow mach-lookup (global-name "{name}"))' for name in MACH_SERVICES)
+    + '(deny file-write*)(allow file-write* (subpath (param "REPO")) (subpath (param "TMP")) (subpath "/dev"))'
+    # macOS の /bin/bash は、heredoc の一時ファイルを TMPDIR ではなくここに作り、すぐ消す。
+    + '(allow file-write* (regex #"^/private/(var/)?tmp/sh-thd[^/]*$"))'
+)
+# 外で動いている process の socket を指す変数。
+SOCKET_VARIABLES = ["SSH_AUTH_SOCK", "DOCKER_HOST", "DBUS_SESSION_BUS_ADDRESS", "TMUX"]
 PLAIN_DIFF = ["--no-ext-diff", "--no-textconv"]
 
 
@@ -67,16 +89,25 @@ def copy_tree(source: Path, target: Path) -> None:
         shutil.copytree(source, target, symlinks=True)
 
 
+def inside(repo: Path, name: str) -> Path:
+    """写しの中の path を返す。commit された symlink をたどって写しの外に出るものは断る。"""
+    target = repo / name
+    parent = target.parent.resolve()
+    if parent != repo and repo not in parent.parents:
+        raise Refused(f"symlink をたどると写しの外に出るので、写せません: {name}")
+    return target
+
+
 def overlay_working_tree(root: Path, repo: Path) -> list[str]:
     """commit していない変更を写しに重ねる。写せなかったものを返す。"""
     skipped: list[str] = []
     for name in paths(git(root, "diff", "--name-only", "--no-renames", "-z", "HEAD")) + untracked(root):
-        source, target = root / name, repo / name
+        source, target = root / name, inside(repo, name)
+        if target.is_symlink() or target.is_file():
+            target.unlink()
         if source.is_dir() and not source.is_symlink():
             skipped.append(name)
             continue
-        if target.is_symlink() or target.is_file():
-            target.unlink()
         if os.path.lexists(source):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(source, target, follow_symlinks=False)
@@ -96,7 +127,13 @@ def new(args: argparse.Namespace) -> int:
     repo = scratch / "repo"
     try:
         (scratch / "tmp").mkdir()
-        marker = {"scratch": str(scratch), "source": str(root), "fingerprint": fingerprint(root)}
+        objects = os.fsdecode(git(root, "rev-parse", "--path-format=absolute", "--git-path", "objects")).rstrip("\n")
+        marker = {
+            "scratch": str(scratch),
+            "source": str(root),
+            "objects": objects,
+            "fingerprint": fingerprint(root),
+        }
         (scratch / MARKER).write_text(json.dumps(marker))
         git(root, "clone", "--quiet", "--shared", "--no-checkout", str(root), str(repo))
         git(repo, "checkout", "--quiet", "--detach", commit)
@@ -104,8 +141,9 @@ def new(args: argparse.Namespace) -> int:
         git(repo, "remote", "remove", "origin")
         skipped = [] if args.ref else overlay_working_tree(root, repo)
         for source, name in extras:
-            if not os.path.lexists(repo / name):
-                copy_tree(source, repo / name) if source.is_dir() else shutil.copy2(source, repo / name)
+            target = inside(repo, name)
+            if not os.path.lexists(target):
+                copy_tree(source, target) if source.is_dir() else shutil.copy2(source, target)
     except BaseException:
         remove(scratch)
         raise
@@ -133,19 +171,16 @@ def load(name: str) -> tuple[Path, dict[str, str]]:
     return scratch, marker
 
 
-def isolated(scratch: Path, command: list[str]) -> list[str]:
+def isolated(scratch: Path, objects: str, command: list[str]) -> list[str]:
     # 目印には書かせない。clean は隔離の外で動き、目印の中身を信じるためである。
     repo, tmp = scratch / "repo", scratch / "tmp"
     if sys.platform == "darwin" and shutil.which("sandbox-exec"):
-        profile = (
-            "(version 1)(allow default)(deny network*)(deny appleevent-send)(deny lsopen)"
-            "(deny signal (target others))(allow signal (target same-sandbox))"
-            '(deny file-write*)(allow file-write* (subpath (param "REPO")) (subpath (param "TMP")) (subpath "/dev"))'
-        )
-        return ["sandbox-exec", "-D", f"REPO={repo}", "-D", f"TMP={tmp}", "-p", profile, *command]
+        return ["sandbox-exec", "-D", f"REPO={repo}", "-D", f"TMP={tmp}", "-p", SANDBOX_PROFILE, *command]
     if sys.platform.startswith("linux") and shutil.which("bwrap"):
         return [
             *("bwrap", "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc", "--tmpfs", "/run"),
+            # /tmp の socket を隠す。写しが参照する元の git object だけは読めるようにする。
+            *("--tmpfs", "/tmp", "--tmpfs", "/var/tmp", "--ro-bind", objects, objects),
             *(
                 "--bind",
                 str(repo),
@@ -163,7 +198,8 @@ def isolated(scratch: Path, command: list[str]) -> list[str]:
 
 
 def run(args: argparse.Namespace) -> int:
-    scratch, _ = load(args.scratch)
+    scratch, marker = load(args.scratch)
+    objects = marker["objects"]
     command = args.command[1:] if args.command[:1] == ["--"] else args.command
     if not command:
         raise Refused("動かすコマンドを -- の後に書いてください")
@@ -171,13 +207,14 @@ def run(args: argparse.Namespace) -> int:
     cwd = (repo / args.cwd).resolve()
     if cwd != repo and repo not in cwd.parents:
         raise Refused("--cwd は写しの中だけを指定できます")
-    if subprocess.run(isolated(scratch, ["true"]), capture_output=True, cwd=repo).returncode:
+    if subprocess.run(isolated(scratch, objects, ["true"]), capture_output=True, cwd=repo).returncode:
         raise Refused("sandbox-exec か bwrap がこの環境では働かないので、動かしません")
     tmp = str(scratch / "tmp")
     env = {**os.environ, "TMPDIR": tmp, "TMP": tmp, "TEMP": tmp, "PWD": str(cwd)}
+    env = {name: value for name, value in env.items() if name not in SOCKET_VARIABLES}
     env |= {name: f"{tmp}/cache" for name in ("XDG_CACHE_HOME", "GOCACHE", "npm_config_cache")}
     process = subprocess.Popen(
-        isolated(scratch, command), cwd=cwd, env=env, stdin=subprocess.DEVNULL, start_new_session=True
+        isolated(scratch, objects, command), cwd=cwd, env=env, stdin=subprocess.DEVNULL, start_new_session=True
     )
     try:
         code = process.wait(timeout=args.timeout)

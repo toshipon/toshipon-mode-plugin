@@ -104,6 +104,54 @@ class ScratchTest(unittest.TestCase):
             self.assertNotEqual(self.python(report, code).returncode, 0)
         self.assertEqual(marker.read_text(), before)
 
+    def test_copy_does_not_follow_a_symlink_out_of_the_scratch(self) -> None:
+        outside = self.root.parent / "outside"
+        outside.mkdir()
+        (self.root / "link").symlink_to(outside)
+        git(self.root, "add", "link")
+        git(self.root, "commit", "-qm", "link")
+        (self.root / "link").unlink()
+        (self.root / "link").mkdir()
+        (self.root / "link" / "file.txt").write_text("local\n")
+        report = self.new()
+        self.assertEqual((Path(report["repo"]) / "link" / "file.txt").read_text(), "local\n")
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_with_refuses_a_target_behind_an_outside_symlink(self) -> None:
+        outside = self.root.parent / "outside"
+        (outside / "deps").mkdir(parents=True)
+        (self.root / "link").symlink_to(outside)
+        git(self.root, "add", "link")
+        git(self.root, "commit", "-qm", "link")
+        self.assertEqual(cli("new", "--root", self.root, "--with", "link/deps").returncode, 3)
+
+    def test_run_cannot_reach_a_unix_socket_outside(self) -> None:
+        with tempfile.TemporaryDirectory(dir="/tmp") as holder, socket.socket(socket.AF_UNIX) as server:
+            path = f"{holder}/s"
+            server.bind(path)
+            server.listen()
+            code = f"import socket; socket.socket(socket.AF_UNIX).connect({path!r}); print('connected')"
+            done = self.python(self.new(), code)
+        self.assertNotIn("connected", done.stdout)
+        self.assertIn("Error", done.stderr)
+
+    @unittest.skipUnless(sys.platform == "darwin", "launchd is macOS only")
+    def test_run_cannot_ask_launchd_to_run_something(self) -> None:
+        label = f"predict-then-run-test-{os.getpid()}"
+        self.addCleanup(subprocess.run, ["launchctl", "remove", label], capture_output=True)
+        made = self.root.parent / "made-by-launchd"
+        report = self.new()
+        done = cli("run", report["scratch"], "--", "launchctl", "submit", "-l", label, "--", "/usr/bin/touch", made)
+        self.assertNotEqual(done.returncode, 0)
+        time.sleep(1)
+        self.assertFalse(made.exists())
+
+    def test_shell_heredoc_and_git_work_inside(self) -> None:
+        report = self.new()
+        script = "cat <<END\nheredoc\nEND\ngit log --format=%s"
+        done = cli("run", report["scratch"], "--", "bash", "-c", script)
+        self.assertEqual(done.stdout, "heredoc\nfirst\n", done.stderr)
+
     def test_run_cannot_reach_the_network(self) -> None:
         with socket.create_server(("127.0.0.1", 0)) as server:
             port = server.getsockname()[1]
