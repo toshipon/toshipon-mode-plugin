@@ -70,6 +70,14 @@ git diff origin/<default>...HEAD
 
 diff を全部読む。narrating comment、意図しないファイル（ロックファイルの巨大差分、生成物、`.env`）、無関係な整形が混ざっていないかを見る。混ざっていれば commit を分ける。
 
+続けて、検査を弱めた可能性がある箇所を並べる。テストの assertion の減少、skip / only の追加、テストファイルや CI の step の削除、型検査・lint からの除外、CI の失敗を無視する指定を、差分の行の形から探す script である。検証するリポジトリの中で走らせる。
+
+```bash
+python3 <この skill のディレクトリ>/scripts/weakened-checks.py origin/<default>
+```
+
+当たっても失敗にしない。仕様の変更に合わせた正当な書き換えでも当たるため、READY / NOT READY の判定には使わず、件数と場所を報告に載せて人が読む。場所ごとに、なぜ変えたかを diff から 1 文で添える。理由が分からなければ「理由は不明」と書く。0 件でも、弱めていない証明にはならない。assertion の数を保ったまま条件だけを緩めた変更、coverage の下限の引き下げ、設定ファイルでの除外は見つからない。
+
 ## 出力フォーマット
 
 ```
@@ -84,6 +92,7 @@ Tests:     PASS | FAIL (X/Y passed) | PARTIAL (変更分のみ、全体は CI)
 IaC diff:  PASS (置換・削除なし) | REVIEW (置換 X / 削除 Y) | n/a
 Secrets:   PASS | FAIL (X hits)
 Diff:      X files changed, 意図しないファイル: なし | <一覧>
+Checks weakened: <件数>（場所と理由。判定には使わない）| 未確認（script が動かない）
 
 Overall:   READY | NOT READY for PR
 
