@@ -315,6 +315,9 @@ class Signals(InsightCase):
         self.assertEqual(signals.strength(3, 1), "recurring")
         self.assertEqual(signals.strength(2, 2), "recurring")
         self.assertEqual(signals.strength(5, 3), "strong")
+        # One short of either threshold is not strong.
+        self.assertEqual(signals.strength(5, 2), "recurring")
+        self.assertEqual(signals.strength(4, 3), "recurring")
 
 
 if __name__ == "__main__":
