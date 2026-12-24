@@ -884,22 +884,22 @@
     "nodes": [
       {
         "id": "src",
-        "label": "ソース文書（repo・tracker・wiki・drive）",
+        "label": "元の文書",
         "kind": "external",
         "layer": 0,
         "status": "same",
-        "detail": "index の材料。tracker と wiki は本文の hash を tag にして一覧を返す。",
+        "detail": "repo・tracker・wiki・drive の文書。index の材料。tracker と wiki は本文の hash を tag にして一覧を返す。",
         "claims": [
           "c3"
         ]
       },
       {
         "id": "rules",
-        "label": "秘密検出の規則（revision 10）",
+        "label": "秘密を見つける規則",
         "kind": "control",
         "layer": 1,
         "status": "changed",
-        "detail": "secretIn が文書全体と各行を判定する。sha256: の hash を値と見なさないよう worded-value を直し、規則リビジョンを上げた。",
+        "detail": "規則の版は 10。secretIn が文書全体と各行を判定する。sha256: の hash を値と見なさないよう worded-value を直し、規則リビジョンを上げた。",
         "claims": [
           "c4",
           "c5",
@@ -908,11 +908,11 @@
       },
       {
         "id": "evidence",
-        "label": "Evidence レコード（atlas-index.json）",
+        "label": "索引の根拠の記録",
         "kind": "data",
         "layer": 2,
         "status": "changed",
-        "detail": "Before: 常に contentHash（行の SHA-256）を持つ。After: 秘密が検出された行では contentHash が無い。",
+        "detail": "atlas-index.json の Evidence レコード。Before: 常に contentHash（行の SHA-256）を持つ。After: 秘密が検出された行では contentHash が無い。",
         "claims": [
           "c1",
           "c6",
@@ -921,11 +921,11 @@
       },
       {
         "id": "state",
-        "label": "前回の状態（atlas-state.jsonl）",
+        "label": "前回の実行の記録",
         "kind": "data",
         "layer": 2,
         "status": "changed",
-        "detail": "Before: 文書・行・語の hash を保持。After: 秘密の文書ではそれらの hash を持たず、作ったものだけ残す。",
+        "detail": "atlas-state.jsonl。Before: 文書・行・語の hash を保持。After: 秘密の文書ではそれらの hash を持たず、作ったものだけ残す。",
         "claims": [
           "c1",
           "c10"
@@ -933,33 +933,33 @@
       },
       {
         "id": "sync",
-        "label": "リモートの tag（atlas-sync.json）",
+        "label": "外部の文書の更新の印",
         "kind": "data",
         "layer": 2,
         "status": "changed",
-        "detail": "Before: 本文の hash を tag に保持。After: 秘密を含む・未読の項目は as-of:<revision> を保持。",
+        "detail": "atlas-sync.json の tag。Before: 本文の hash を tag に保持。After: 秘密を含む・未読の項目は as-of:<revision> を保持。",
         "claims": [
           "c3"
         ]
       },
       {
         "id": "verify",
-        "label": "読み直しと検証（status --verify・FetchEvidence）",
+        "label": "根拠の読み直し",
         "kind": "component",
         "layer": 3,
         "status": "changed",
-        "detail": "hash が空の evidence は fetched でも stale でもなく unverifiable を返す。verified には数えない。",
+        "detail": "status --verify・FetchEvidence。hash が空の evidence は fetched でも stale でもなく unverifiable を返す。verified には数えない。",
         "claims": [
           "c2"
         ]
       },
       {
         "id": "unverifiable",
-        "label": "unverifiable 状態",
+        "label": "「確かめられない」という結果",
         "kind": "control",
         "layer": 3,
         "status": "added",
-        "detail": "新しい結果。変化を hash で判定できないことを明示する。",
+        "detail": "unverifiable 状態。新しい結果。変化を hash で判定できないことを明示する。",
         "claims": [
           "c2",
           "c20"
@@ -967,33 +967,33 @@
       },
       {
         "id": "views",
-        "label": "explorer・inspect・context",
+        "label": "根拠を見せる画面とコマンド",
         "kind": "component",
         "layer": 4,
         "status": "changed",
-        "detail": "unverifiable を locator の横に表示する。",
+        "detail": "explorer・inspect・context。unverifiable を locator の横に表示する。",
         "claims": [
           "c20"
         ]
       },
       {
         "id": "ask",
-        "label": "atlas ask",
+        "label": "AI に質問するコマンド",
         "kind": "component",
         "layer": 4,
         "status": "changed",
-        "detail": "サイズと時刻で同一文書と分かるときだけ、秘密の行を除いて送る。",
+        "detail": "atlas ask。サイズと時刻で同一文書と分かるときだけ、秘密の行を除いて送る。",
         "claims": [
           "c11"
         ]
       },
       {
         "id": "doctor",
-        "label": "atlas doctor（index-secrets・secret-rules）",
+        "label": "索引の点検",
         "kind": "component",
         "layer": 4,
         "status": "changed",
-        "detail": "誤検出を解消。規則が変わった index には secret-rules で失敗し、実行するコマンドを示す。",
+        "detail": "atlas doctor の index-secrets・secret-rules。誤検出を解消。規則が変わった index には secret-rules で失敗し、実行するコマンドを示す。",
         "claims": [
           "c21",
           "c26"
@@ -1001,11 +1001,11 @@
       },
       {
         "id": "old",
-        "label": "旧ビルド",
+        "label": "前の版の道具",
         "kind": "actor",
         "layer": 4,
         "status": "same",
-        "detail": "hash が欠けた index を不正として読まない。",
+        "detail": "旧ビルド。hash が欠けた index を不正として読まない。",
         "claims": [
           "c13",
           "c17"
@@ -1013,11 +1013,11 @@
       },
       {
         "id": "attacker",
-        "label": ".atlas を読める第三者",
+        "label": "索引を手に入れた他人",
         "kind": "actor",
         "layer": 3,
         "status": "same",
-        "detail": "誤コミットやバックアップ経由で .atlas を読んだ者。行の残りを知れば短い秘密を総当たりできる。",
+        "detail": ".atlas を読める第三者。誤コミットやバックアップ経由で .atlas を読んだ者。行の残りを知れば短い秘密を総当たりできる。",
         "claims": [
           "c22",
           "c23"
@@ -1249,8 +1249,8 @@
   "open_items": [
     {
       "id": "o1",
-      "title": "architecture.md の原則に例外を足すか",
-      "detail": "ADR 0189 は proposed。owner が承認するまで、原則の 1 文の変更は未確定。",
+      "title": "設計の原則に、秘密の行だけの例外を足すか",
+      "detail": "対象は architecture.md。ADR 0189 は proposed。owner が承認するまで、原則の 1 文の変更は未確定。",
       "owner": "リポジトリ owner",
       "claims": [
         "c6",
@@ -1259,7 +1259,7 @@
     },
     {
       "id": "o2",
-      "title": "宣言だけで伏せた値の行 hash をどうするか",
+      "title": "秘密だと宣言されて伏せた値の、残っている指紋をどうするか",
       "detail": "ADR 0015（keyed hash）が open のまま。この PR の範囲外として残っている。",
       "owner": "リポジトリ owner",
       "claims": [
@@ -1268,16 +1268,16 @@
     },
     {
       "id": "o3",
-      "title": "過検出 690 件を許容するか",
-      "detail": "規則は意図して過検出する（ADR 0099）。検証不能の比率が運用上許容できるかは書かれていない。",
+      "title": "秘密ではない行まで確かめられなくなる割合（約 5%）を受け入れるか",
+      "detail": "690 件。規則は意図して過検出する（ADR 0099）。検証不能の比率が運用上許容できるかは書かれていない。",
       "claims": [
         "c8"
       ]
     },
     {
       "id": "o4",
-      "title": "pnpm の結果が最終コミットに対するものでない",
-      "detail": "最終の修正は Go のテスト 1 ファイルだけと書かれており影響は小さいと読めるが、head での実行結果は CI の check・e2e だけ。",
+      "title": "一部のテスト結果が、最後の commit より 1 つ前のものでよいか",
+      "detail": "pnpm check と pnpm e2e の結果。最終の修正は Go のテスト 1 ファイルだけと書かれており影響は小さいと読めるが、head での実行結果は CI の check・e2e だけ。",
       "claims": [
         "c15",
         "c16"
@@ -1285,7 +1285,7 @@
     },
     {
       "id": "o5",
-      "title": "後続 PR #21 とは別に読む",
+      "title": "文字だけの秘密は、後続の PR #21 で扱う",
       "detail": "#21 は文字だけの秘密を扱う後続の変更。この HTML は #20 の head 929e369 だけを説明する。",
       "claims": [
         "c27"
