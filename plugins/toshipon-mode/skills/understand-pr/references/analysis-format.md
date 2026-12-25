@@ -5,7 +5,7 @@
 | 項目 | 中身 |
 |---|---|
 | `pr` | `repo`・`number`・`head`。bundle と一致しなければ拒否される |
-| `summary` | 最初の画面に出る概要。`headline`（ページの見出しになる 1 文）、`about`（何の話か）、`problem`（何が困っていたか）、`change`（どう変わるか）、`review_decisions`（レビューで判断すべき `d` の id）。どれも必須で、書き方は SKILL.md の「概要の書き方」にある。4 つの文に、ADR 番号・節番号・option 名・`_` でつないだ識別子・ファイルの path・分析の id を括弧の外で書くと validate が拒否する |
+| `summary` | 最初の 1 枚の先頭に出る概要。`headline`（ページの見出しになる 1 文）、`about`（何の話か）、`problem`（何が困っていたか）、`change`（どう変わるか）、`review_decisions`（レビューで判断すべき `d` の id）。どれも必須で、書き方は SKILL.md の「概要の書き方」にある。4 つの文に、ADR 番号・節番号・option 名・`_` でつないだ識別子・ファイルの path・分析の id を括弧の外で書くと validate が拒否する |
 | `claims` | `id`・`status`（`fact` / `inference` / `unknown`）・`text`・`evidence`。`unknown` は `searched` を持つ |
 | `risks` | `id`・`severity`（`high` / `medium` / `low`）・`title`・`detail`・`claims` |
 | `decisions` | `id`・`title`・`chosen`・`why`・`alternatives`・`claims`。`why` と `alternatives` の形は下の「理由と代替案の出どころ」にある |

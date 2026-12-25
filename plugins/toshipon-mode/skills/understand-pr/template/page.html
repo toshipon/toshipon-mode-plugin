@@ -9,142 +9,328 @@
 <style>
 :root {
   color-scheme: light dark;
-  --bg: #ffffff; --band: #f3f5fb; --fg: #14203d; --muted: #56607a; --line: #dfe3ee; --card: #ffffff;
-  --hero: #0b1f4b; --hero-fg: #ffffff; --hero-muted: #b9c4e4;
-  --accent: #e0115f; --link: #1f4fd1;
-  --added: #11804a; --changed: #a35d00; --removed: #c8203f; --same: #707a90;
-  --hit: #7a3fe0; --fact: #11804a; --inference: #a35d00; --unknown: #707a90;
-  --high: #e0115f; --medium: #a35d00; --low: #707a90;
+  --paper: #fcfbf8; --ink: #212725; --muted: #575f5c; --rule: #d5d9d4; --soft: #f0f2ee;
+  --link: #00665e; --tint: #e7f3ef; --add: #256438; --warn: #95480f; --bad: #aa3129;
+  --alert: #fcedea; --focus: #6644bb; --wire: #737e79; --faint: #aab4af;
+  --serif: "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", "Noto Serif CJK JP", serif;
+  --section: clamp(32px, 4vw, 52px);
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #070f26; --band: #0b1634; --fg: #e8ecf6; --muted: #a3adc8; --line: #22305a; --card: #0f1c40;
-    --hero: #0d2463; --hero-fg: #ffffff; --hero-muted: #b9c4e4;
-    --accent: #ff4f8f; --link: #8fb0ff;
-    --added: #4cc97f; --changed: #e5a63a; --removed: #ff6b84; --same: #8d97b0;
-    --hit: #b392f0; --fact: #4cc97f; --inference: #e5a63a; --unknown: #8d97b0;
-    --high: #ff4f8f; --medium: #e5a63a; --low: #8d97b0;
+    --paper: #181c1b; --ink: #f4f2ea; --muted: #b4bdb8; --rule: #434d49; --soft: #232a27;
+    --link: #80decf; --tint: #193630; --add: #a0e4a9; --warn: #ffb67b; --bad: #ff9d96;
+    --alert: #402322; --focus: #c5b2ff; --wire: #9ba9a4; --faint: #6e7d78;
   }
 }
 * { box-sizing: border-box; min-width: 0; }
-html { scroll-padding-top: 64px; }
-body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.75 "Hiragino Sans", "Noto Sans JP", system-ui, -apple-system, sans-serif; overflow-x: clip; overflow-wrap: break-word; }
-a { color: var(--link); overflow-wrap: anywhere; }
-code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.88em; overflow-wrap: anywhere; }
-.in { max-width: 1200px; margin: 0 auto; }
-header { background: var(--hero); color: var(--hero-fg); padding: clamp(24px, 4vw, 52px) max(5vw, 16px) clamp(20px, 3vw, 36px); }
-header a { color: var(--hero-fg); }
-header h1 { font-size: clamp(26px, 3.8vw, 44px); line-height: 1.2; font-weight: 800; margin: 10px 0 16px; max-width: 30em; overflow-wrap: anywhere; }
-header .sub { color: var(--hero-muted); }
-.lead { display: grid; gap: 12px; margin: 0 0 18px; }
-.lead p { display: grid; grid-template-columns: 9em minmax(0, 1fr); gap: 0 16px; margin: 0; max-width: 60em; font-size: 17px; }
-.lead b { font-size: 14px; line-height: 2.1; color: var(--hero-muted); font-weight: 600; }
-@media (max-width: 760px) { .lead p { grid-template-columns: minmax(0, 1fr); } }
-.sub { color: var(--muted); font-size: 14px; }
-.notice { margin: 14px 0 0; padding: 8px 12px; border-left: 4px solid var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); font-size: 14px; }
-header .notice { background: rgba(255, 255, 255, 0.08); }
-nav { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); display: flex; gap: 2px; overflow-x: auto; padding: 6px max(5vw, 16px); }
-nav a { flex: none; white-space: nowrap; text-decoration: none; color: var(--fg); padding: 6px 10px; border-radius: 6px; font-size: 14px; }
-nav a:hover, nav a:focus { background: var(--band); color: var(--accent); }
-.modes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
-button { font: inherit; font-size: 14px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 36px; }
-button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-header button { background: transparent; color: var(--hero-fg); border-color: rgba(255, 255, 255, 0.4); }
-main { padding: 0 0 60px; }
-section { padding: clamp(24px, 3.5vw, 44px) max(5vw, 16px); scroll-margin-top: 52px; }
-section:nth-of-type(even) { background: var(--band); }
-section > * { max-width: 1200px; margin-left: auto; margin-right: auto; }
-section > h2 { font-size: clamp(21px, 2.4vw, 28px); line-height: 1.3; font-weight: 800; margin-top: 0; margin-bottom: 16px; }
-h3 { font-size: 17px; margin: 0 0 8px; }
-p { max-width: 72ch; }
-.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px; }
-.two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 20px; align-items: start; }
-@media (max-width: 860px) { .two { grid-template-columns: minmax(0, 1fr); } }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; margin: 0 0 12px; }
-.card.key { border-top: 4px solid var(--accent); }
-.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0 0 20px; }
-.stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; font-size: 13px; color: var(--muted); }
-.stat b { display: block; font-size: 30px; line-height: 1.2; color: var(--fg); font-weight: 800; }
-.stat b.removed { color: var(--removed); }
-.stat small { display: block; font-size: 12px; }
-.chip { display: inline-block; border-radius: 99px; padding: 0 9px; font-size: 12px; font-weight: 600; line-height: 1.7; border: 1px solid currentColor; margin-right: 6px; white-space: nowrap; vertical-align: 1px; }
-.chip.high { background: var(--high); border-color: var(--high); color: #fff; }
-.fact { color: var(--fact); } .inference { color: var(--inference); } .unknown { color: var(--unknown); }
-.high { color: var(--high); } .medium { color: var(--medium); } .low { color: var(--low); }
-.added { color: var(--added); } .changed { color: var(--changed); } .removed { color: var(--removed); } .same { color: var(--same); }
-.ref { font-family: ui-monospace, monospace; font-size: 12px; color: var(--muted); margin-right: 6px; }
-.claims-inline { font-size: 14px; margin-top: 8px; display: grid; gap: 4px; }
-details { margin: 6px 0; }
-summary { cursor: pointer; }
-.risk { padding: 8px 0; border-bottom: 1px solid var(--line); }
-.risk:last-child { border-bottom: 0; }
-.risk summary { font-weight: 600; }
-.decision-line { padding: 8px 0; border-bottom: 1px solid var(--line); font-weight: 600; }
-.decision-line:last-child { border-bottom: 0; }
-blockquote { margin: 4px 0 8px; padding: 4px 12px; border-left: 3px solid var(--line); color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
-th { color: var(--muted); font-weight: 600; font-size: 13px; }
-.table-wrap { overflow-x: auto; }
-.uncovered td { background: color-mix(in srgb, var(--removed) 10%, transparent); }
-.diagram-wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 16px; }
-@media (max-width: 820px) { .diagram-wrap { grid-template-columns: minmax(0, 1fr); } }
-.svg-box { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--card); }
-svg text { fill: var(--fg); font-size: 13px; }
-svg text.badge { font-weight: 700; }
-svg text.badge.added { fill: var(--added); } svg text.badge.changed { fill: var(--changed); } svg text.badge.removed { fill: var(--removed); } svg text.badge.same { fill: var(--same); }
-.node-list button { margin: 2px; }
-svg .node rect { fill: var(--band); stroke-width: 2; }
-svg .node { cursor: pointer; }
-svg .node:focus { outline: none; }
-svg .node:focus rect, svg .node.selected rect { stroke-width: 4; }
-svg .node.hit rect { fill: color-mix(in srgb, var(--hit) 22%, var(--bg)); stroke: var(--hit); }
-svg .edge { fill: none; stroke: var(--same); stroke-width: 1.8; stroke-linejoin: round; color: var(--same); }
-svg .edge.added { stroke: var(--added); color: var(--added); } svg .edge.changed { stroke: var(--changed); color: var(--changed); } svg .edge.removed { stroke: var(--removed); color: var(--removed); stroke-dasharray: 5 4; }
-svg .status-added rect { stroke: var(--added); } svg .status-changed rect { stroke: var(--changed); }
-svg .status-removed rect { stroke: var(--removed); stroke-dasharray: 6 4; } svg .status-same rect { stroke: var(--same); }
-.basis-note { display: inline-block; margin-right: 16px; }
-.legend { font-size: 13px; color: var(--muted); margin: 8px 0; }
-.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
-.scenario-list button { display: block; width: 100%; text-align: left; margin: 6px 0; }
-.feedback { margin-top: 8px; padding: 8px 12px; border-radius: 8px; background: var(--band); border: 1px solid var(--line); }
-.empty { color: var(--muted); font-style: italic; }
-input[type=checkbox], input[type=radio] { width: 18px; height: 18px; vertical-align: -3px; }
-textarea { font: inherit; font-size: 16px; color: var(--fg); background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
-body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-for="reviewer"] { display: none; }
-@media print { nav, .modes { display: none; } }
+html { scroll-padding-top: 20px; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink); overflow-wrap: anywhere;
+  font: 16px/1.8 -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", "Noto Sans JP", sans-serif;
+}
+main { width: min(1104px, 90%); margin: auto; padding-bottom: 72px; }
+h1, h2, h3, p, figure { margin: 0; }
+h1 { font: 700 clamp(28px, 3vw, 38px)/1.48 var(--serif); letter-spacing: .015em; text-wrap: balance; margin: 34px 0 40px; }
+h1, .risk > summary, .decision-line a, #open-body summary { word-break: auto-phrase; }
+h2 { font-size: clamp(21px, 2vw, 25px); letter-spacing: .02em; line-height: 1.45; }
+h3 { font-size: 17px; line-height: 1.6; }
+p + p, h3 + p { margin-top: 8px; }
+ul, ol { margin: 8px 0; padding-left: 1.4em; }
+li + li { margin-top: 6px; }
+a { color: var(--link); text-decoration-thickness: 1px; text-underline-offset: .22em; }
+a:hover { text-decoration-thickness: 2px; }
+code, .mono, .ref { font: .9em/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
+button, textarea { color: inherit; font: inherit; background: transparent; }
+button, summary, label, input { cursor: pointer; }
+button, summary, label { min-height: 42px; }
+button { border: 1px solid var(--wire); padding: 5px 14px; border-radius: 6px; font-size: 14px; overflow-wrap: anywhere; }
+button:hover, summary:hover { color: var(--link); background: var(--soft); }
+button[aria-pressed="true"] { color: var(--paper); background: var(--link); border-color: var(--link); font-weight: 600; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+summary { display: flex; gap: 10px; align-items: baseline; list-style: none; padding: 10px 0; line-height: 1.65; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: "+"; margin-left: auto; flex: none; align-self: center; font: 400 19px/1 system-ui; color: var(--muted); }
+details[open] > summary::after { content: "−"; }
+summary > span { overflow-wrap: anywhere; }
+details:target > summary, .entry:target > h3, .check:target { background: var(--tint); }
+.sub, .empty, .notice { font-size: 14px; color: var(--muted); }
+.empty { padding: 12px 0; }
+.chip { white-space: nowrap; font-size: 13px; font-weight: 600; margin-right: 8px; }
+.fact, .added { color: var(--add); }
+.inference, .medium, .changed { color: var(--warn); }
+.high, .removed, .warning { color: var(--bad); }
+.low, .unknown, .same { color: var(--muted); }
+.ref { font-size: 13px; margin-right: 8px; }
+span.ref { color: var(--muted); }
+.toolbar, .heading, .modes { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.heading { justify-content: space-between; gap: 12px; }
+.modes, .switch { display: inline-flex; gap: 0; }
+.modes button, .switch button { border-radius: 0; margin-left: -1px; padding: 6px 16px; }
+.modes button:first-child, .switch button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+.modes button:last-child, .switch button:last-child { border-radius: 0 6px 6px 0; }
+.modes button:focus-visible, .switch button:focus-visible { z-index: 1; }
+body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-for="reviewer"], [hidden] { display: none; }
+
+/* The reading order is the document order, including on narrow screens. */
+#meta { display: flex; gap: 8px 18px; align-items: baseline; flex-wrap: wrap; padding: 36px 0 16px; border-bottom: 1px solid var(--ink); line-height: 1.6; }
+#meta a { font-weight: 700; }
+#pr-title { flex: 1 1 22em; }
+#pr-state { font-weight: 600; color: var(--ink); }
+#pr-note { font-size: 13px; text-wrap: balance; }
+#lead { display: grid; grid-template-columns: repeat(3, 1fr); gap: clamp(24px, 3vw, 42px); }
+#lead h2 { font-size: 18px; margin-bottom: 10px; }
+#lead p { line-height: 1.9; }
+#sheet > section { margin-top: var(--section); padding-top: 30px; border-top: 1px solid var(--rule); }
+#overview, .grid { display: grid; grid-template-columns: 1.1fr 1fr; gap: 5%; align-items: start; }
+#overview h2 { margin-bottom: 15px; }
+.risk, #open-body > details, .decision-line { border-bottom: 1px solid var(--rule); }
+.risk > summary, #open-body summary, .decision-line { padding: 13px 0; font-weight: 500; }
+.risk .severity { flex: none; font-size: 13px; font-weight: 700; }
+#less > summary { color: var(--muted); font-size: 14px; }
+#less .risk { margin-left: 18px; }
+.readout { margin: 0 0 20px; font-size: 15px; }
+#review { padding: 0; margin: 0; list-style: none; counter-reset: decision; }
+.decision-line { display: flex; gap: 14px; margin: 0; counter-increment: decision; line-height: 1.65; }
+.decision-line::before { content: counter(decision, decimal-leading-zero); color: var(--muted); font: 16px/1.65 Georgia, serif; }
+.decision-line a { display: block; flex: 1; }
+#open { display: grid; grid-template-columns: 32% 1fr; gap: 4%; align-items: baseline; }
+#open-count { font-size: 15px; font-weight: 400; color: var(--muted); white-space: nowrap; }
+#open-body > details:first-child > summary { padding-top: 0; }
+#sheet { padding-bottom: var(--section); }
+
+/* Diagrams keep their own viewBox so both can also be printed at page width. */
+#diagram .heading { margin-bottom: 12px; }
+#diagram .sub { margin: 4px 0; }
+#graph-changes { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .8em; font-size: 15px; line-height: 1.75; }
+#graph-changes .sub { margin: 0; font-size: 13px; }
+#line-key { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; color: var(--muted); font-size: 13px; }
+#line-key span { display: inline-flex; align-items: center; gap: 6px; }
+.svg-box svg { display: block; width: 100%; height: auto; }
+.svg-box figure:not(.current), figcaption { display: none; }
+.node { cursor: pointer; }
+.node rect { stroke-width: 1.3; stroke: var(--link); fill: var(--tint); }
+.node text { font-size: 13.5px; font-weight: 500; text-anchor: middle; fill: var(--ink); }
+.node .qualifier { font-size: 12.5px; font-weight: 400; }
+.node .badge { font-size: 12.5px; font-weight: 700; fill: var(--link); }
+.node.status-same rect { fill: var(--paper); stroke: var(--faint); stroke-width: 1; }
+.node.status-same text { fill: var(--muted); font-weight: 400; }
+.node.status-added rect { fill: var(--add); stroke: var(--add); stroke-width: 2; }
+.node.status-added text { fill: var(--paper); font-weight: 600; }
+.node.status-removed rect { stroke: var(--bad); stroke-dasharray: 6 4; fill: var(--alert); }
+.node.status-removed .badge { fill: var(--bad); }
+.node.hit rect { stroke: var(--focus); stroke-width: 4; }
+.node.hit .label { text-decoration: underline; }
+.node.selected rect, .node:hover rect, .node:focus-visible rect { stroke: var(--focus); stroke-width: 3; }
+.node:focus-visible { outline-offset: 2px; }
+.edge { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.edge.same { color: var(--wire); }
+.edge.added { stroke-width: 2.4; }
+.edge.changed { color: var(--link); }
+.edge.removed { stroke-dasharray: 5 3; }
+.edge.connected { stroke-width: 2.7; color: var(--focus); }
+#node-panel, #scenario-detail:not(:empty) { border-left: 3px solid var(--link); padding: 4px 0 4px 20px; margin: 16px 0; }
+#node-panel:focus { outline: 3px solid var(--focus); outline-offset: 3px; }
+#node-panel.pointer-focus:focus { outline: none; }
+#node-panel h3, #scenario-detail h3 { font-size: 18px; }
+#node-panel ul { font-size: 14px; }
+#diagram-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5%; margin-top: 8px; }
+#diagram-tools > details { border-top: 1px solid var(--rule); }
+#diagram-tools summary { font-size: 15px; font-weight: 500; }
+.options button { display: block; text-align: left; width: 100%; margin: 4px 0; border-color: var(--rule); }
+
+/* Reference material */
+#more { border-top: 2px solid var(--ink); padding-top: 28px; }
+#more > .notice { margin: 12px 0 20px; text-wrap: balance; }
+#more .toolbar { justify-content: space-between; margin-bottom: 18px; }
+#toggle-all { border: 0; color: var(--link); padding-inline: 0; text-decoration: underline; text-underline-offset: .22em; }
+#more > details { border-top: 1px solid var(--rule); }
+#more > details:last-child { border-bottom: 1px solid var(--rule); }
+#more > details > summary { padding: 17px 0; gap: 16px; }
+#more > details > summary > b { flex: 0 0 13em; }
+.digest { font-size: 14px; color: var(--muted); flex: 1; }
+.digest .warning { font-weight: 600; }
+#more > details[open] > summary { color: var(--link); }
+#more > details > div { padding: 8px 0 32px; font-size: 15px; }
+#more p, blockquote, .entry, .claims-inline { max-width: 55em; }
+#more details details { border-top: 1px solid var(--rule); }
+#more details details > summary { padding: 14px 0; }
+#more details details[open] > summary { font-weight: 600; }
+#more details details[open] { padding-bottom: 20px; }
+.basis-note { display: inline-block; margin: 0 18px 12px 0; }
+.claims-inline { font-size: 14px; margin-top: 12px; }
+.claims-inline > div { margin: 8px 0; }
+blockquote { margin: 5px 0 12px; padding-left: 16px; border-left: 2px solid var(--rule); color: var(--muted); white-space: pre-wrap; }
+.entry { margin: 0 0 22px; }
+.entry h3 { margin: 10px 0; font-size: 16px; }
+.entry button { margin: 10px 0; }
+.feedback { background: var(--soft); padding: 16px; margin: 10px 0; }
+label { display: flex; gap: 10px; align-items: baseline; padding: 6px 0; }
+input { accent-color: var(--link); flex: none; width: 18px; height: 18px; margin: 0; align-self: flex-start; margin-top: 4px; }
+textarea { display: block; font-size: 16px; border: 1px solid var(--wire); border-radius: 5px; padding: 8px; width: 100%; margin-top: 12px; }
+.check { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 12px; border-bottom: 1px solid var(--rule); padding: 6px 0; }
+.check label { flex: 1 1 30em; }
+#files-table { font-size: 14px; border-collapse: collapse; table-layout: fixed; width: 100%; margin-bottom: 22px; }
+th, td { padding: 10px; text-align: left; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 13px; color: var(--muted); }
+th:first-child { width: 7%; }
+th:nth-child(2) { width: 31%; }
+th:nth-child(3) { width: 14%; }
+.uncovered td { background: var(--alert); }
+#sources { margin-bottom: 16px; }
+#selftest { white-space: pre-wrap; }
+@media screen and (max-width: 880px) {
+  #lead, #overview, #open, .grid { grid-template-columns: 1fr; gap: 26px; }
+  #lead { max-width: 42em; }
+  #open { gap: 18px; }
+  #pr-title { order: 1; flex-basis: 100%; }
+  #pr-note { order: 2; flex-basis: 100%; }
+  #pr-state { margin-left: auto; }
+  #more > details > summary { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; }
+  #more > details > summary::after { grid-area: 1 / 2 / 3 / 3; }
+  #files-table, #files-table tbody, #files-table td { display: block; }
+  #files-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  #files-table tr:not([hidden]) { display: grid; grid-template-columns: auto 1fr; padding: 12px 0; border-top: 1px solid var(--rule); }
+  #files-table td { border: none; padding: 4px 8px; grid-column: 1 / -1; }
+  #files-table td:first-child, #files-table td:nth-child(3) { grid-column: auto; grid-row: 1; }
+}
+@media screen and (max-width: 640px) {
+  main { width: calc(100% - 40px); }
+  #meta { padding: 16px 0 14px; align-items: center; gap: 2px 10px; font-size: 13px; }
+  h1 { font-size: clamp(23px, 6.55vw, 28px); margin: 24px 0 28px; line-height: 1.5; }
+  #lead h2 { margin-bottom: 6px; font-size: 17px; }
+  #lead p { line-height: 1.8; }
+  #sheet > section { padding-top: 22px; }
+  #overview h2 { margin-bottom: 8px; }
+  #graph-changes .sub { margin-top: 4px; }
+  #line-key { column-gap: 12px; }
+  #diagram-tools { grid-template-columns: 1fr; }
+  .modes button, .switch button { padding-inline: 12px; }
+  #node-panel, #scenario-detail:not(:empty) { padding-left: 12px; }
+  #more .toolbar { align-items: start; }
+  a { display: inline-flex; align-items: center; min-height: 40px; max-width: 100%; }
+  .ref { justify-content: center; min-width: 36px; }
+  .decision-line a { display: flex; }
+  .decision-line::before { align-self: center; }
+  .claims-inline a { vertical-align: middle; }
+}
+@page { size: A4 portrait; margin: 12mm; }
+@media print {
+  :root {
+    color-scheme: light; --paper: white; --ink: black; --muted: #333; --link: #111; --warn: #222;
+    --add: #111; --bad: #111; --rule: #aaa; --wire: #555; --faint: #888; --section: 12pt;
+  }
+  body { font-size: 10pt; line-height: 1.5; }
+  main { width: 100%; padding: 0; }
+  #meta { padding: 0 0 5pt; gap: 2pt 10pt; font-size: 8.5pt; }
+  #pr-title { order: 1; flex-basis: 100%; }
+  #pr-note { margin-left: auto; font-size: inherit; }
+  h1 { font-size: 18pt; line-height: 1.35; margin: 10pt 0 12pt; }
+  h2 { font-size: 13pt; break-after: avoid; }
+  #lead { grid-template-columns: repeat(3, 1fr); gap: 13pt; }
+  #lead h2 { font-size: 11pt; margin-bottom: 5pt; }
+  #lead p { line-height: 1.55; }
+  #sheet { padding: 0; }
+  #sheet > section { padding-top: 9pt; }
+  #overview { grid-template-columns: 1fr 1fr; gap: 18pt; }
+  #overview h2 { margin-bottom: 5pt; }
+  #sheet summary, .decision-line { min-height: 0; padding: 5pt 0; line-height: 1.5; gap: 6pt; }
+  .decision-line::before, #less > summary, .risk .severity { font-size: 9pt; }
+  #open { display: block; }
+  #open h2 { margin-bottom: 9pt; }
+  #open-body, #open-body > details:first-child { break-before: avoid; }
+  #more { break-before: page; }
+  .grid { display: block; }
+  button, .modes, .switch, .screen-only, summary::after, #diagram-tools, #selftest, #scenario-detail > a { display: none !important; }
+  a { display: inline; min-height: 0; }
+  :focus-visible, #node-panel:focus { outline: none; }
+  #diagram .heading { margin-bottom: 5pt; }
+  #diagram .heading, #graph-changes, #line-key, figcaption { break-after: avoid; }
+  #graph-changes { font-size: 9.5pt; line-height: 1.5; }
+  #line-key { margin-top: 4pt; font-size: 8.5pt; }
+  #graphs, #graphs figure:first-child { break-before: avoid; }
+  .svg-box figure:not(.current), figcaption { display: block; }
+  figcaption { font-weight: 600; padding-top: 7pt; }
+  .svg-box svg { width: 100%; height: auto; }
+  .node rect, .node.status-added rect, .node.status-removed rect { fill: white; stroke: black; }
+  .node.status-same rect { stroke: #888; }
+  .node text, .node.status-added text, .node .badge { fill: black; }
+  .node.status-same text { fill: #444; }
+  .edge.connected { color: black; }
+  .edge.same { stroke-dasharray: 1 2; }
+  figure, .risk, #open-body details, summary, tr, blockquote, .decision-line { break-inside: avoid; }
+  #more > details:not([open]) > :not(summary) { display: none; }
+  #more > details > summary { display: block; padding: 8pt 0; min-height: 0; }
+  .digest { margin-left: 12pt; }
+  #files-body > label { display: none; }
+  #files-table tr[hidden] { display: table-row; }
+}
 </style>
 </head>
 <body data-mode="both">
 <script type="application/json" id="pr-data">/*__UNDERSTAND_PR_DATA__*/null</script>
-<header>
-  <div class="in">
-  <div class="sub" id="meta"></div>
-  <h1 id="title"></h1>
-  <div class="lead"><p id="lead-about"></p><p id="lead-problem"></p><p id="lead-change"></p></div>
-  <div class="modes" role="group" aria-label="表示モード">
-    <span class="sub">表示:</span><button type="button" data-mode="reviewer">Reviewer</button><button type="button" data-mode="author">Author</button><button type="button" data-mode="both">両方</button>
-  </div>
-  <p class="notice">この HTML は理解とレビューのための補助で、正本ではない。正本は PR の差分と設計書である。図と説明は分析者（LLM）が作ったもので、各主張のラベル（事実・推論・不明）とリンク先の原文で確かめること。</p>
-  </div>
-</header>
-<nav aria-label="セクション">
-  <a href="#overview">概要</a><a href="#diagram">構成図・シナリオ</a><a href="#decisions">判断</a><a href="#tests">テスト証拠</a><a href="#migration">移行</a><a href="#iac">IaC 観点</a><a href="#open">未解決</a><a href="#checklist" data-for="reviewer">チェックリスト</a><a href="#quiz" data-for="author">クイズ</a><a href="#files">全ファイル</a><a href="#claims">根拠</a><a href="#unavailable">取得不能</a>
-</nav>
 <main>
-  <section id="overview"><h2>まず押さえるリスクと、レビューで決めること</h2><div id="overview-body"></div></section>
-  <section id="diagram"><h2>構成図（Before / After）と、壊れたときに何が起きるか</h2><div id="diagram-body"></div></section>
-  <section id="decisions"><h2>設計判断と代替案</h2><div id="decisions-body"></div></section>
-  <section id="tests"><h2>テスト証拠</h2><div id="tests-body"></div></section>
-  <section id="migration"><h2>移行とロールバック</h2><div id="migration-body"></div></section>
-  <section id="iac"><h2>IaC 観点（IAM・ネットワーク・データ保護・可用性・破壊的変更）</h2><div id="iac-body"></div></section>
-  <section id="open"><h2>未解決事項</h2><div id="open-body"></div></section>
-  <section id="checklist" data-for="reviewer"><h2>Reviewer: 確認チェックリスト</h2><div id="checklist-body"></div></section>
-  <section id="quiz" data-for="author"><h2>Author: 自分の言葉で説明する</h2><div id="quiz-body"></div></section>
-  <section id="files"><h2>変更ファイルと説明の対応</h2><div id="files-body"></div></section>
-  <section id="claims"><h2>主張と根拠</h2><div id="claims-body"></div></section>
-  <section id="unavailable"><h2>取得できなかった情報</h2><div id="unavailable-body"></div></section>
+  <div id="sheet">
+    <header>
+      <div class="sub" id="meta"></div>
+      <h1 id="title"></h1>
+    </header>
+    <div id="lead">
+      <div><h2>何の話か</h2><p id="lead-about"></p></div>
+      <div><h2>何が困っていたか</h2><p id="lead-problem"></p></div>
+      <div><h2>どう変わるか</h2><p id="lead-change"></p></div>
+    </div>
+    <section id="diagram">
+      <div class="heading">
+        <h2>構成の変化</h2>
+        <div class="switch" role="group" aria-label="図の切り替え">
+          <button type="button" data-side="before">変更前</button>
+          <button type="button" data-side="after">変更後</button>
+        </div>
+      </div>
+      <p id="graph-changes"><span id="change-summary"></span><span class="sub screen-only">図の項目を選ぶと、説明とつながりを読めます。</span></p>
+      <div id="line-key" role="group" aria-label="線の意味"></div>
+      <div class="svg-box" id="graphs"></div>
+      <div id="node-panel" tabindex="-1" aria-live="polite" hidden></div>
+      <div id="diagram-tools">
+        <details id="scenarios"><summary></summary><div id="scenario-list" class="options"></div></details>
+        <details id="node-list"><summary></summary><div id="node-options" class="options"></div></details>
+      </div>
+      <div id="scenario-detail" aria-live="polite"></div>
+    </section>
+    <section id="overview">
+      <div><h2>主なリスク</h2><div id="risks"></div></div>
+      <div><h2>レビューで決めること</h2><ol id="review"></ol></div>
+    </section>
+    <section id="open">
+      <h2>まだ決まっていないこと <span id="open-count"></span></h2>
+      <div id="open-body"></div>
+    </section>
+  </div>
+
+  <section id="more">
+    <div class="heading">
+      <h2>詳しい内容</h2>
+      <div class="modes" role="group" aria-label="表示する項目">
+        <button type="button" data-mode="reviewer">レビューする人</button>
+        <button type="button" data-mode="author">作成者</button>
+        <button type="button" data-mode="both">両方</button>
+      </div>
+    </div>
+    <p class="notice">「事実」「推論」「不明」の印を目安に、リンク先の原文で確かめてください。</p>
+    <div class="toolbar">
+      <a class="sub" href="#sources">対象のコミットと収集時刻</a>
+      <button type="button" id="toggle-all">すべて開く</button>
+    </div>
+    <details id="decisions"><summary><b>判断の理由と代替案</b></summary><div id="decisions-body"></div></details>
+    <details id="migration"><summary><b>移行と戻し方</b></summary><div id="migration-body"></div></details>
+    <details id="tests"><summary><b>テストと CI</b></summary><div id="tests-body"></div></details>
+    <details id="iac"><summary><b>インフラへの影響</b></summary><div id="iac-body"></div></details>
+    <details id="checklist" data-for="reviewer"><summary><b>確認リスト</b></summary><div id="checklist-body"></div></details>
+    <details id="quiz" data-for="author"><summary><b>理解の確認</b></summary><div id="quiz-body"></div></details>
+    <details id="files"><summary><b>全変更ファイル</b></summary><div id="files-body"></div></details>
+    <details id="claims"><summary><b>根拠の一覧</b></summary><div id="claims-body"><div class="sub" id="sources"></div></div></details>
+    <details id="unavailable"><summary><b>取得できなかった情報</b></summary><div id="unavailable-body"></div></details>
+  </section>
 </main>
 <script>
 (function () {
@@ -153,9 +339,13 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   var STATUS_JA = { fact: "事実", inference: "推論", unknown: "不明" };
   var NODE_JA = { added: "追加", changed: "変更", removed: "削除", same: "変更なし" };
   var SEV_JA = { high: "高", medium: "中", low: "低" };
-  var SECTION_OF = { c: "claims", r: "overview", d: "decisions", s: "diagram", t: "tests", o: "open", k: "checklist", q: "quiz" };
-  var claimsById = {}; (D.claims || []).forEach(function (c) { claimsById[c.id] = c; });
-  var nodesById = {}; (D.diagram.nodes || []).forEach(function (n) { nodesById[n.id] = n; });
+  var byId = id => document.getElementById(id);
+  var M = D.meta, S = D.summary, nodes = D.diagram.nodes || [], scenarios = D.scenarios || [];
+  var claimsById = Object.fromEntries((D.claims || []).map(c => [c.id, c]));
+  var nodesById = Object.assign(Object.create(null), Object.fromEntries(nodes.map(n => [n.id, n])));
+  var decisionsById = Object.fromEntries((D.decisions || []).map(d => [d.id, d]));
+  var reviewSet = S.review_decisions || [];
+  var selfTesting = location.hash === "#selftest";
 
   function el(tag, attrs) {
     var node = document.createElement(tag);
@@ -179,35 +369,26 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   function chip(cls, text) { return el("span", { cls: "chip " + cls, text: text }); }
   function para(label, text) { return text ? el("p", null, el("b", { text: label + " " }), text) : null; }
   function targetOf(id) {
-    if (nodesById[id]) return "diagram";
-    if (id.charAt(0) === "c") return "claim-" + id;
-    return "item-" + id;
+    if (nodesById[id]) return "diagram-item-" + id;
+    return (claimsById[id] ? "claim-" : "item-") + id;
   }
-  function refLink(id) {
-    var a = el("a", { href: "#" + targetOf(id), cls: "ref", text: id });
-    a.addEventListener("click", function () {
-      if (nodesById[id]) { state.selected = id; showNode(nodesById[id]); drawDiagram(); return; }
-      var scenario = (D.scenarios || []).filter(function (s) { return s.id === id; })[0];
-      if (scenario) { showScenario(scenario); return; }
-      var target = document.getElementById(targetOf(id));
-      if (target && target.tagName === "DETAILS") target.open = true;
-    });
-    return a;
+  function refLink(id, label) {
+    var custom = typeof label === "string";
+    return el("a", { href: "#" + encodeURIComponent(targetOf(id)), cls: custom ? null : "ref", text: custom ? label : id });
   }
-  function claimList(ids) {
+  function claimList(ids, onSheet) {
     if (!ids || !ids.length) return null;
-    var box = el("div", { cls: "claims-inline" });
-    ids.forEach(function (id) {
-      var c = claimsById[id]; if (!c) return;
-      box.appendChild(el("div", null, chip(c.status, STATUS_JA[c.status]), refLink(id), c.text));
-    });
-    return box;
+    return el("div", { cls: "claims-inline" }, ...ids.map(function (id) {
+      var c = claimsById[id];
+      var badge = chip(c.status, STATUS_JA[c.status]);
+      return el("div", null, badge, onSheet ? refLink(id, c.text) : el("span", null, refLink(id), c.text));
+    }));
   }
   function empty(text) { return el("p", { cls: "empty", text: text }); }
   function evidenceLabel(e) {
     if (e.source === "pr-body") return "PR 本文";
     if (e.source === "comment") return "コメント " + e.id + (e.by ? "（" + e.by + "）" : "");
-    if (e.source === "commit") return "commit " + e.oid.slice(0, 7);
+    if (e.source === "commit") return "commit " + e.oid;
     if (e.source === "check") return "CI " + e.name;
     return e.path + "#L" + e.lines[0] + "-L" + e.lines[1] + "（" + e.side + "）";
   }
@@ -217,283 +398,576 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
   }
   function fill(id, nodes) { var box = document.getElementById(id); nodes.forEach(function (n) { if (n) box.appendChild(typeof n === "string" ? document.createTextNode(n) : n); }); }
 
-  // Header
-  var M = D.meta;
-  var S = D.summary || {};
-  document.getElementById("title").textContent = S.headline;
-  fill("meta", [link(M.url, M.repo + "#" + M.number), document.createTextNode(
-    " " + M.title + " ・ " + (M.state || "") + " ・ base " + M.base.ref + "@" + M.base.sha.slice(0, 7) + " → head " + M.head.ref + "@" + M.head.sha.slice(0, 7) +
-    " ・ 収集 " + (M.collected_at || "不明") + " ・ 表示は head に固定")]);
-  fill("lead-about", [el("b", { text: "何の話か" }), S.about]);
-  fill("lead-problem", [el("b", { text: "何が困っていたか" }), S.problem]);
-  fill("lead-change", [el("b", { text: "どう変わるか" }), S.change]);
+  byId("title").textContent = S.headline;
+  fill("meta", [link(M.url, M.repo + " #" + M.number), el("span", { id: "pr-title", text: M.title }),
+    el("span", { id: "pr-state", text: ({ MERGED: "マージ済み", OPEN: "オープン", CLOSED: "クローズ済み" })[M.state] || M.state || "状態不明" }),
+    el("span", { id: "pr-note", text: "AI が作った補助資料です。正本は PR の差分です。" })]);
+  ["about", "problem", "change"].forEach(key => { byId("lead-" + key).textContent = S[key]; });
+  fill("sources", [
+    el("h3", { text: "対象のコミットと収集時刻" }),
+    el("p", null, link(M.url, M.repo + " #" + M.number), "　" + (M.state || "状態不明") + (M.author ? "　作成者 " + M.author : "")),
+    para("変更前", M.base.ref + " @ " + M.base.sha), para("変更後", M.head.ref + " @ " + M.head.sha),
+    para("収集", (M.collected_at || "時刻不明") + "。収集時の変更後の版に固定しています。削除したファイルは変更前の版を参照します。"),
+    el("p", { text: "コミット " + M.commits + " 件、コメント " + M.comments + " 件" })
+  ]);
 
-  // Mode
-  function setMode(mode) {
-    document.body.setAttribute("data-mode", mode);
-    Array.prototype.forEach.call(document.querySelectorAll(".modes button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-mode") === mode)); });
+  // Keep the mode and the single bulk disclosure independent of the sheet.
+  var chapters = Array.from(document.querySelectorAll("#more > details"));
+  function shownChapters() {
+    return chapters.filter(d => !d.dataset.for || document.body.dataset.mode === "both" || d.dataset.for === document.body.dataset.mode);
   }
-  Array.prototype.forEach.call(document.querySelectorAll(".modes button"), function (b) { b.addEventListener("click", function () { setMode(b.getAttribute("data-mode")); }); });
+  function updateToggle() {
+    byId("toggle-all").textContent = shownChapters().every(d => d.open) ? "すべて閉じる" : "すべて開く";
+  }
+  function setAll(open) {
+    shownChapters().forEach(function (d) {
+      d.open = open;
+      d.querySelectorAll("details").forEach(child => { child.open = open; });
+    });
+    updateToggle();
+  }
+  chapters.forEach(d => d.addEventListener("toggle", updateToggle));
+  byId("toggle-all").addEventListener("click", () => setAll(!shownChapters().every(d => d.open)));
+  function setMode(mode) {
+    document.body.dataset.mode = mode;
+    document.querySelectorAll(".modes button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+    updateToggle();
+  }
+  document.querySelectorAll(".modes button").forEach(b => b.addEventListener("click", () => setMode(b.dataset.mode)));
   setMode(D.mode || "both");
 
-  // Overview
-  var counts = { fact: 0, inference: 0, unknown: 0 };
-  (D.claims || []).forEach(function (c) { counts[c.status] = (counts[c.status] || 0) + 1; });
-  var uncoveredFiles = (D.files || []).filter(function (f) { return !(f.covered_by && f.covered_by.length); });
-  var risks = (D.risks || []).slice().sort(function (a, b) { return ["high", "medium", "low"].indexOf(a.severity) - ["high", "medium", "low"].indexOf(b.severity); });
-  var riskCard = el("div", { cls: "card" }, el("h3", { text: "主要リスク（重い順）" }));
-  risks.forEach(function (r) {
-    var d = el("details", { id: "item-" + r.id, cls: "risk" }, el("summary", null, chip(r.severity, SEV_JA[r.severity]), el("span", { cls: "ref", text: r.id }), r.title), el("p", { text: r.detail }), claimList(r.claims));
-    riskCard.appendChild(d);
-  });
-  var decCard = el("div", { cls: "card key" }, el("h3", { text: "レビューで判断すべきこと" }));
-  (S.review_decisions || []).forEach(function (id) {
-    var d = (D.decisions || []).filter(function (x) { return x.id === id; })[0];
-    if (d) decCard.appendChild(el("div", { cls: "decision-line" }, refLink(id), d.title));
-  });
-  var tests = D.tests || [];
-  function stat(label, value, cls, note) { return el("div", { cls: "stat" }, el("b", { cls: cls || null, text: String(value) }), label, note ? el("small", { text: note }) : null); }
-  fill("overview-body", [
-    el("div", { cls: "stats" },
-      stat("変更ファイル", (D.files || []).length),
-      stat("説明に対応なし", uncoveredFiles.length, uncoveredFiles.length ? "removed" : null),
-      stat("主張", (D.claims || []).length, null, "事実 " + counts.fact + "・推論 " + counts.inference + "・不明 " + counts.unknown),
-      stat("独立検証", tests.filter(function (t) { return t.kind === "independent"; }).length, null, "PR 記載 " + tests.filter(function (t) { return t.kind === "claimed"; }).length),
-      stat("未解決", (D.open_items || []).length),
-      stat("取得不能", (D.unavailable || []).length)),
-    el("div", { cls: "two" }, riskCard, decCard)
-  ]);
-
-  // Diagram
-  var SVGNS = "http://www.w3.org/2000/svg";
-  function svg(tag, attrs) { var n = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
-  var COL = 240, ROW = 100, NW = 190, NH = 60, PAD = 20, TOP = 16, GAP = COL - NW, LANE = ROW - NH;
-  var state = { side: "after", selected: null, scenario: null };
-  var svgBox = el("div", { cls: "svg-box" });
-  var panel = el("div", { cls: "card", id: "node-panel", "aria-live": "polite" }, empty("ノードを選ぶと詳細と根拠を表示する。"));
-  var sideButtons = ["before", "after"].map(function (side) {
-    var b = el("button", { type: "button", "data-side": side, text: side === "before" ? "Before（変更前）" : "After（変更後）" });
-    b.addEventListener("click", function () { state.side = side; drawDiagram(); });
-    return b;
-  });
-  var scenarioBox = el("div", { cls: "scenario-list" });
-  var scenarioDetail = el("div", { id: "scenario-detail" });
-  function visible(item) { return state.side === "before" ? item.status !== "added" : item.status !== "removed"; }
-  function wrapLabel(textNode, label, maxWidth) {
-    var words = Array.from(label), line = "", lines = [];
-    var probe = svg("tspan", {}); textNode.appendChild(probe);
-    words.forEach(function (ch) {
-      probe.textContent = line + ch;
-      if (probe.getComputedTextLength() > maxWidth && line) {
-        // Break after a space or a separator near the end rather than inside a word.
-        var cut = Math.max(line.lastIndexOf(" "), line.lastIndexOf("・"), line.lastIndexOf("（") - 1, line.lastIndexOf("/"));
-        if (cut > 0 && line.length - cut <= 10) { lines.push(line.slice(0, cut + 1)); line = line.slice(cut + 1) + ch; }
-        else { lines.push(line); line = ch; }
-      } else { line += ch; }
-    });
-    lines.push(line);
-    if (lines.length > 2) {
-      var second = lines[1] + lines.slice(2).join("");
-      probe.textContent = second + "…";
-      while (second.length > 1 && probe.getComputedTextLength() > maxWidth) { second = second.slice(0, -1); probe.textContent = second + "…"; }
-      lines = [lines[0], second + "…"];
-    }
-    textNode.removeChild(probe);
-    lines.forEach(function (l, i) { var t = svg("tspan", { x: textNode.getAttribute("x"), dy: i === 0 ? (lines.length === 1 ? "0.35em" : "-0.25em") : "1.2em" }); t.textContent = l; textNode.appendChild(t); });
+  var risks = (D.risks || []).slice().sort((a, b) =>
+    ["high", "medium", "low"].indexOf(a.severity) - ["high", "medium", "low"].indexOf(b.severity));
+  var important = risks.filter(r => r.severity !== "low");
+  var primaryRisks = important.length ? important : risks;
+  function sheetItem(item) {
+    var sev = item.severity;
+    return el("details", { id: "item-" + item.id, cls: sev ? "risk" : null },
+      el("summary", null, sev ? el("span", { cls: "severity " + sev, text: "影響 " + SEV_JA[sev] }) : null, el("span", { text: item.title })),
+      el("div", { cls: "readout" }, el("p", { text: item.detail }), para("判断する人", item.owner), claimList(item.claims, true)));
   }
-  function drawDiagram() {
-    sideButtons.forEach(function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-side") === state.side)); });
-    svgBox.textContent = "";
-    var nodes = (D.diagram.nodes || []).filter(visible);
-    var rows = {}, pos = {}, maxLayer = 0, maxRow = 0;
-    nodes.forEach(function (n) {
-      var r = rows[n.layer] = (rows[n.layer] || 0) + 1;
-      pos[n.id] = { x: PAD + n.layer * COL, y: PAD + TOP + (r - 1) * ROW };
-      maxLayer = Math.max(maxLayer, n.layer); maxRow = Math.max(maxRow, r);
+  fill("risks", primaryRisks.length ? primaryRisks.map(sheetItem) : [empty("リスクの記載はありません。")]);
+  var rest = risks.slice(primaryRisks.length);
+  if (rest.length) fill("risks", [el("details", { id: "less" }, el("summary", { text: "ほか " + rest.length + " 件（影響 低）" }), ...rest.map(sheetItem))]);
+  fill("review", reviewSet.length ? reviewSet.map(id => el("li", { cls: "decision-line" }, refLink(id, decisionsById[id].title))) :
+    [el("li", { cls: "empty", text: "判断を求められている項目はありません。" })]);
+  var openItems = D.open_items || [];
+  byId("open-count").textContent = openItems.length + " 件";
+  fill("open-body", openItems.length ? openItems.map(sheetItem) : [empty("未解決の項目はありません。")]);
+
+  // Lay out each side at its actual screen width. SVG units are CSS pixels.
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function svg(tag, attrs, text) {
+    var n = document.createElementNS(SVGNS, tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  var svgBox = byId("graphs"), panel = byId("node-panel");
+  var state = { side: "after", selected: null, scenario: null };
+  var sides = ["before", "after"];
+  function visible(item, side = state.side) { return item.status !== (side === "before" ? "added" : "removed"); }
+  function edgesFor(side) {
+    return (D.diagram.edges || []).filter(e => visible(e, side) && visible(nodesById[e.from], side) && visible(nodesById[e.to], side));
+  }
+  function activeGraph() { return svgBox.querySelector("figure.current svg"); }
+  function connection(e) {
+    return nodesById[e.from].label + " → " + nodesById[e.to].label + (e.label ? "（" + e.label + "）" : "");
+  }
+  function describeChanges() {
+    var before = edgesFor("before"), after = edgesFor("after");
+    var lost = before.filter(e => !after.includes(e));
+    var items = ["added", "changed", "removed"].map(function (status) {
+      var group = nodes.filter(n => n.status === status);
+      return group.length ? NODE_JA[status] + " " + count(group) : "";
+    }).filter(Boolean);
+    var sentences = items.length ? ["項目の" + items.join("、")] : [];
+    function shortName(id) {
+      var label = nodesById[id].label;
+      var name = label.replace(/（[^（）]+）/gu, "").trim() || label;
+      var chars = Array.from(name);
+      return chars.length > 22 ? chars.slice(0, 21).join("") + "…" : name;
+    }
+    if (lost.length) {
+      var examples = lost.slice(0, 2).map(e => shortName(e.from) + " → " + shortName(e.to));
+      if (lost.length > examples.length) examples.push("ほか " + (lost.length - examples.length) + " 件");
+      sentences.push("なくなるつながり " + count(lost) + "（" + examples.join("、") + "）");
+    }
+    // Some changes affect connections alone.
+    if (!items.length) {
+      var added = after.filter(e => !before.includes(e));
+      var changed = after.filter(e => e.status === "changed" && before.includes(e));
+      if (added.length) sentences.push("増えるつながり " + count(added));
+      if (changed.length) sentences.push("変わるつながり " + count(changed));
+    }
+    byId("change-summary").textContent = sentences.length ? sentences.join("。") + "。" : "構成に変更はありません。";
+    var statuses = new Set([...before, ...after].map(e => e.status || "same"));
+    for (var status of ["added", "changed", "removed", "same"]) {
+      if (!statuses.has(status)) continue;
+      var key = svg("svg", { width: 24, height: 10, "aria-hidden": "true" });
+      key.appendChild(svg("path", { class: "edge " + status, d: "M0,5 H24" }));
+      byId("line-key").appendChild(el("span", null, key, NODE_JA[status]));
+    }
+  }
+  describeChanges();
+
+  var segmenter = window.Intl && Intl.Segmenter ? new Intl.Segmenter("ja", { granularity: "word" }) : null;
+  function words(text) {
+    var pieces = segmenter ? Array.from(segmenter.segment(text), x => x.segment) : Array.from(text);
+    var result = [], glue = false;
+    // Names such as a/b.json stay whole. Closing marks stay with the word before
+    // them, opening marks and a lone Japanese character with their neighbour.
+    pieces.forEach(function (piece) {
+      var last = result[result.length - 1];
+      var name = last && /[\w.:/-]$/.test(last) && /^[\w.:/-]/.test(piece);
+      if (last && (glue || name || /^[」』）】、。・ー\s]/u.test(piece) || /^[\p{sc=Hiragana}]{1,2}$/u.test(piece))) result[result.length - 1] += piece;
+      else result.push(piece);
+      glue = /[「『（【]$/u.test(piece);
     });
-    var width = PAD * 2 + maxLayer * COL + NW, height = PAD * 2 + TOP + (maxRow - 1) * ROW + NH + LANE;
-    var root = svg("svg", { viewBox: "0 0 " + width + " " + height, width: width, height: height, role: "group", "aria-label": state.side === "before" ? "変更前の構成" : "変更後の構成", id: "diagram-svg" });
-    var defs = svg("defs"); var marker = svg("marker", { id: "arrow", viewBox: "0 0 10 10", refX: "9", refY: "5", markerWidth: "7", markerHeight: "7", orient: "auto-start-reverse" });
-    var tip = svg("path", { d: "M0,0 L10,5 L0,10 z", fill: "currentColor" }); marker.appendChild(tip); defs.appendChild(marker); root.appendChild(defs);
-    svgBox.appendChild(root); // text is measured to wrap labels, which needs the element in the document
-    var used = {};
-    (D.diagram.edges || []).filter(function (e) { return visible({ status: e.status || "same" }) && pos[e.from] && pos[e.to]; }).forEach(function (e) {
-      var a = pos[e.from], b = pos[e.to], d;
-      if (a.x === b.x) { var x = a.x + NW, y1 = a.y + NH / 2, y2 = b.y + NH / 2; d = "M" + x + "," + y1 + " C" + (x + 30) + "," + y1 + " " + (x + 30) + "," + y2 + " " + x + "," + y2; }
-      else if (b.x - a.x === COL) { var sx = a.x + NW, sy = a.y + NH / 2, tx = b.x, ty = b.y + NH / 2, mx = (sx + tx) / 2; d = "M" + sx + "," + sy + " C" + mx + "," + sy + " " + mx + "," + ty + " " + tx + "," + ty; }
-      else {
-        // Skipping a column or going back: leave into the gap beside the source, run along the lane under its row, enter from the gap before the target. No node sits in a gap or a lane.
-        var laneKey = a.y + ":" + Math.min(a.x, b.x), k = used[laneKey] = (used[laneKey] || 0) + 1, gk = used["g" + b.x] = (used["g" + b.x] || 0) + 1;
-        var ex = a.x + NW + 10 + (k - 1) * 7, lane = a.y + NH + 12 + (k - 1) * 7, ix = b.x - 12 - (gk - 1) * 7;
-        d = "M" + (a.x + NW) + "," + (a.y + NH / 2) + " L" + ex + "," + (a.y + NH / 2) + " L" + ex + "," + lane + " L" + ix + "," + lane + " L" + ix + "," + (b.y + NH / 2) + " L" + b.x + "," + (b.y + NH / 2);
+    return result;
+  }
+  function wrapLabel(probe, label, width) {
+    function fits(s, limit) {
+      probe.textContent = s.trim();
+      return probe.getComputedTextLength() <= limit;
+    }
+    function breakAt(tokens, limit) {
+      var lines = [], line = "";
+      function append(s) {
+        if (line && !fits(line + s, limit)) { lines.push(line.trim()); line = ""; }
+        line += s;
       }
-      var path = svg("path", { d: d, "class": "edge " + (e.status || "same"), "marker-end": "url(#arrow)" });
-      var title = svg("title"); title.textContent = (nodesById[e.from].label + " → " + nodesById[e.to].label + (e.label ? "：" + e.label : "")); path.appendChild(title);
+      tokens.forEach(token => fits(token, width) ? append(token) : Array.from(token).forEach(append));
+      if (line.trim()) lines.push(line.trim());
+      return lines;
+    }
+    // Parenthetical qualifiers get their own line instead of leaving the
+    // closing bracket by itself. The accessible name keeps the original label.
+    var parts = !fits(label, width) && label.match(/^(.+)（([^（）]+)）$/u);
+    var chunks = parts ? parts.slice(1) : [label];
+    var result = [];
+    chunks.forEach(function (chunk, i) {
+      probe.setAttribute("class", i ? "qualifier" : "label");
+      var tokens = words(chunk), lines = breakAt(tokens, width);
+      // Even out the lines: the narrowest limit that needs no extra line.
+      for (var limit = width - 6; lines.length > 1 && limit > width / 2; limit -= 6) {
+        var tighter = breakAt(tokens, limit);
+        if (tighter.length > lines.length || tighter.some(text => !fits(text, limit))) break;
+        lines = tighter;
+      }
+      lines.forEach(text => result.push({ text, cls: i ? "qualifier" : "label" }));
+    });
+    probe.setAttribute("class", "label");
+    return result;
+  }
+
+  function layout(width, probe, print) {
+    var groups = new Map();
+    nodes.slice().sort((a, b) => a.layer - b.layer).forEach(function (item) {
+      if (!groups.has(item.layer)) groups.set(item.layer, []);
+      groups.get(item.layer).push(item);
+    });
+    var edges = D.diagram.edges || [];
+    var layers = Array.from(groups.values());
+    if (!layers.length) return { cells: [], height: 60 };
+    var vertical = !print && (width < 560 || layers.length * 145 > width);
+    var pad = print ? 16 : 20, gap = print ? 24 : vertical ? 26 : 38, rowGap = vertical || print ? 24 : 32;
+    var columns = vertical ? Math.max(1, Math.min(Math.floor((width - 2 * pad + gap) / (134 + gap)),
+      Math.max(...layers.map(group => group.length)))) : layers.length;
+    var cell = (width - 2 * pad - gap * (columns - 1)) / columns;
+    var cells = [], heights = [], row = 0;
+    var rows = Math.max(...layers.map(group => group.length));
+    // Line up destinations with their sources before routing connectors.
+    var positions = new Map();
+    if (!vertical) layers.forEach(function (group) {
+      var order = new Map();
+      group.forEach(function (item) {
+        var parents = edges.filter(e => e.to === item.id && positions.has(e.from));
+        var rank = parents.reduce((n, e) => n + positions.get(e.from), 0);
+        order.set(item, parents.length ? rank / parents.length : rows);
+      });
+      group.sort((a, b) => order.get(a) - order.get(b));
+      group.forEach((n, i) => positions.set(n.id, Math.floor((rows - group.length) / 2) + i));
+    });
+    layers.forEach(function (group, index) {
+      group.forEach(function (item, i) {
+        var col = vertical ? i % columns : index;
+        var r = vertical ? row + Math.floor(i / columns) : positions.get(item.id);
+        var span = vertical && group.length === 1 ? columns : 1;
+        var space = span * cell + (span - 1) * gap;
+        var w = Math.min(space, vertical ? 340 : 280);
+        var x = pad + col * (cell + gap) + (space - w) / 2;
+        var lines = wrapLabel(probe, item.label, w - (print ? 12 : 18));
+        var content = lines.length * 18 + (item.status === "same" ? 0 : 20);
+        heights[r] = Math.max(heights[r] || 0, content + (print ? 14 : vertical ? 16 : 24), vertical || print ? 54 : 68);
+        cells.push({ item, r, x, w, lines, content });
+      });
+      if (vertical) row += Math.ceil(group.length / columns);
+    });
+    var height = pad, lanes = [], gaps = [pad / 2];
+    for (var i = 1; i < columns; i++) gaps.push(pad + i * (cell + gap) - gap / 2);
+    gaps.push(width - pad / 2);
+    if (vertical) gaps.push(4, width - 4);
+    heights.forEach(function (h, r) {
+      lanes.push(height - (r ? rowGap : pad) / 2);
+      cells.filter(p => p.r === r).forEach(function (p) {
+        p.y = height; p.h = h;
+        p.cx = p.x + p.w / 2; p.cy = p.y + h / 2;
+      });
+      height += h + (r === heights.length - 1 ? pad : rowGap);
+    });
+    lanes.push(height - pad / 2);
+    return { cells, gaps, lanes, height };
+  }
+
+  // Try straight runs and corners first. Longer detours use only the clear
+  // lanes between rows, or the two outer gutters. Penalize shared segments.
+  function route(a, b, diagram, used) {
+    var best, cost = Infinity;
+    function candidate(...via) {
+      var pts = [[a.cx, a.cy], ...via, [b.cx, b.cy]];
+      var score = via.length * 22, segments = [];
+      for (var i = 1; i < pts.length; i++) {
+        var [x, y] = pts[i - 1], [u, v] = pts[i];
+        if (x === u && y === v) return;
+        var horiz = y === v;
+        if (i === 1) {
+          if (horiz) x += Math.sign(u - x) * a.w / 2;
+          else y += Math.sign(v - y) * a.h / 2;
+          pts[0] = [x, y];
+        }
+        if (i === pts.length - 1) {
+          if (horiz) u -= Math.sign(u - x) * b.w / 2;
+          else v -= Math.sign(v - y) * b.h / 2;
+          pts[i] = [u, v];
+        }
+        var left = Math.min(x, u), right = Math.max(x, u), top = Math.min(y, v), bottom = Math.max(y, v);
+        if (right - left + bottom - top < 6) return;
+        score += right - left + bottom - top;
+        if (score >= cost) return;
+        for (var box of diagram.cells) {
+          var clearance = box === a || box === b ? -0.1 : 4;
+          if (left < box.x + box.w + clearance && right > box.x - clearance &&
+              top < box.y + box.h + clearance && bottom > box.y - clearance) return;
+        }
+        for (var s of used) {
+          if (left > s.right || right < s.left || top > s.bottom || bottom < s.top) continue;
+          if (horiz !== s.horiz) score += 38;
+          else {
+            var shared = Math.min(right, s.right) - Math.max(left, s.left) +
+              Math.min(bottom, s.bottom) - Math.max(top, s.top);
+            if (shared > 0) score += 35 + Math.min(400, shared * 3);
+          }
+        }
+        segments.push({ left, right, top, bottom, horiz });
+      }
+      if (score < cost) { cost = score; best = { pts, segments }; }
+    }
+    if (a.cx === b.cx || a.cy === b.cy) candidate();
+    candidate([a.cx, b.cy]);
+    candidate([b.cx, a.cy]);
+    for (var x of diagram.gaps) candidate([x, a.cy], [x, b.cy]);
+    for (var y of diagram.lanes) candidate([a.cx, y], [b.cx, y]);
+    var exits = diagram.lanes.slice(a.r, a.r + 2), entries = diagram.lanes.slice(b.r, b.r + 2);
+    for (var gutter of diagram.gaps) {
+      for (var start of exits) {
+        candidate([a.cx, start], [gutter, start], [gutter, b.cy]);
+        for (var end of entries) candidate([a.cx, start], [gutter, start], [gutter, end], [b.cx, end]);
+      }
+      for (var finish of entries) candidate([gutter, a.cy], [gutter, finish], [b.cx, finish]);
+    }
+    used.push(...best.segments);
+    var points = best.pts, [tx, ty] = points[points.length - 1], [px, py] = points[points.length - 2];
+    var dx = Math.sign(tx - px), dy = Math.sign(ty - py);
+    return "M" + points.join(" L") + " M" + (tx - 6 * dx + 3 * dy) + "," + (ty - 6 * dy + 3 * dx) +
+      " L" + tx + "," + ty + " L" + (tx - 6 * dx - 3 * dy) + "," + (ty - 6 * dy - 3 * dx);
+  }
+
+  function drawSide(side, width, diagram) {
+    var name = side === "before" ? "変更前" : "変更後";
+    var figure = el("figure", { cls: "current", "data-side": side }, el("figcaption", { text: name }));
+    var root = svg("svg", { role: "group", "aria-label": name + "の構成" });
+    figure.appendChild(root);
+    svgBox.appendChild(figure);
+    root.setAttribute("viewBox", "0 0 " + width + " " + diagram.height);
+    var cells = diagram.cells.filter(p => visible(p.item, side));
+    if (!cells.length) {
+      root.appendChild(svg("text", { x: 10, y: 35, fill: "currentColor" }, "該当する項目はありません。"));
+      return;
+    }
+    var edges = edgesFor(side);
+    var pos = new Map(cells.map(p => [p.item.id, p]));
+    var used = [];
+    function distance(e) {
+      var a = pos.get(e.from), b = pos.get(e.to);
+      return Math.abs(a.cx - b.cx) + Math.abs(a.cy - b.cy);
+    }
+    edges.sort((a, b) => distance(a) - distance(b)).forEach(function (e) {
+      var d = route(pos.get(e.from), pos.get(e.to), diagram, used);
+      var path = svg("path", { d, class: "edge " + (e.status || "same"), "data-from": e.from, "data-to": e.to });
+      path.appendChild(svg("title", {}, connection(e)));
       root.appendChild(path);
     });
-    var hits = state.scenario ? (state.scenario.affected || []) : [];
-    nodes.forEach(function (n) {
-      var p = pos[n.id];
-      var g = svg("g", { "class": "node status-" + n.status + (hits.indexOf(n.id) >= 0 ? " hit" : "") + (state.selected === n.id ? " selected" : ""), tabindex: "0", role: "button", "data-id": n.id, "aria-label": n.label + "（" + NODE_JA[n.status] + "）" });
-      g.appendChild(svg("rect", { x: p.x, y: p.y, width: NW, height: NH, rx: 12 }));
-      var t = svg("text", { x: p.x + NW / 2, y: p.y + NH / 2, "text-anchor": "middle" });
-      g.appendChild(t); root.appendChild(g);
-      wrapLabel(t, n.label, NW - 16);
-      var full = svg("title"); full.textContent = n.label + "（" + NODE_JA[n.status] + "）"; g.appendChild(full);
-      var badge = svg("text", { x: p.x + 4, y: p.y - 5, "font-size": "11", "class": "badge " + n.status }); badge.textContent = NODE_JA[n.status]; g.appendChild(badge);
-      function choose() { state.selected = n.id; showNode(n); drawDiagram(); var again = svgBox.querySelector('[data-id="' + CSS.escape(n.id) + '"]'); if (again) again.focus(); }
-      g.addEventListener("click", choose);
-      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); choose(); } });
+    cells.forEach(function (p) {
+      var n = p.item, title = n.label + "（" + NODE_JA[n.status] + "）";
+      var g = svg("g", { class: "node status-" + n.status, tabindex: 0, role: "button",
+        "aria-controls": "node-panel", "data-id": n.id, "aria-label": title });
+      g.appendChild(svg("title", {}, title));
+      g.appendChild(svg("rect", { x: p.x, y: p.y, width: p.w, height: p.h, rx: 6 }));
+      var y = p.cy - p.content / 2;
+      if (n.status !== "same") {
+        var status = { added: "＋ 追加", removed: "− 削除", changed: "変更" }[n.status];
+        g.appendChild(svg("text", { x: p.cx, y: y + 13, class: "badge" }, status));
+        y += 20;
+      }
+      p.lines.forEach(function (line, i) {
+        g.appendChild(svg("text", { x: p.cx, y: y + 14 + i * 18, class: line.cls }, line.text));
+      });
+      g.addEventListener("click", () => selectNode(n, true));
+      g.addEventListener("keydown", function (ev) {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); selectNode(n); }
+      });
+      root.appendChild(g);
     });
   }
-  function showNode(n) {
-    panel.textContent = "";
-    var edges = (D.diagram.edges || []).filter(function (e) { return e.from === n.id || e.to === n.id; });
-    var scen = (D.scenarios || []).filter(function (s) { return (s.affected || []).indexOf(n.id) >= 0; });
-    [el("h3", { id: "node-panel-title", text: n.label }),
-      el("div", null, chip(n.status, NODE_JA[n.status]), el("span", { cls: "sub", text: n.kind })),
-      el("p", { text: n.detail }),
-      claimList(n.claims),
-      edges.length ? el("details", { open: "" }, el("summary", { text: "接続 " + edges.length }), el("ul", null, ...edges.map(function (e) {
-        return el("li", null, chip(e.status || "same", NODE_JA[e.status || "same"]), nodesById[e.from].label + " → " + nodesById[e.to].label + (e.label ? "：" + e.label : ""));
-      }))) : null,
-      scen.length ? el("p", null, el("b", { text: "関係するシナリオ " }), ...scen.map(function (s) { return refLink(s.id); })) : null
-    ].forEach(function (x) { if (x) panel.appendChild(x); });
+  function markDiagram() {
+    var hits = new Set(state.scenario ? state.scenario.affected : []);
+    svgBox.querySelectorAll(".node").forEach(function (g) {
+      var selected = g.dataset.id === state.selected;
+      g.classList.toggle("selected", selected);
+      g.classList.toggle("hit", hits.has(g.dataset.id));
+      g.setAttribute("aria-pressed", String(selected));
+    });
+    svgBox.querySelectorAll(".edge").forEach(function (path) {
+      path.classList.toggle("connected", [path.dataset.from, path.dataset.to].includes(state.selected));
+    });
   }
+  function setSide(side) {
+    state.side = side;
+    document.querySelectorAll(".switch button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.side === side)));
+    svgBox.querySelectorAll("figure").forEach(f => f.classList.toggle("current", f.dataset.side === side));
+    if (state.selected && !visible(nodesById[state.selected])) selectNode(null);
+  }
+  document.querySelectorAll(".switch button").forEach(b => b.addEventListener("click", () => setSide(b.dataset.side)));
+  var lastWidth = 0, lastPrint = false, printing = false;
+  var printMedia = window.matchMedia("print");
+  function drawDiagram() {
+    // A4 less two 12 mm margins gives 186 mm. Even the smallest 12.5-unit
+    // label prints at 8 pt with this viewBox, regardless of the screen width.
+    var print = printing || printMedia.matches;
+    var width = print ? 820 : svgBox.clientWidth;
+    if (!width || (width === lastWidth && print === lastPrint)) return;
+    lastWidth = width;
+    lastPrint = print;
+    var focusId = svgBox.contains(document.activeElement) ? document.activeElement.dataset.id : null;
+    svgBox.textContent = "";
+    // Measure once for the union. Empty slots remain obstacles for routing.
+    var ruler = svg("svg", { class: "node", "aria-hidden": "true" });
+    var probe = svg("text");
+    ruler.appendChild(probe);
+    svgBox.appendChild(ruler);
+    var diagram = layout(width, probe, print);
+    ruler.remove();
+    sides.forEach(side => drawSide(side, width, diagram));
+    setSide(state.side);
+    markDiagram();
+    if (focusId) focusNode(focusId);
+  }
+  function focusNode(id) {
+    var node = Array.from(activeGraph().querySelectorAll(".node")).find(g => g.dataset.id === id);
+    if (node) node.focus();
+  }
+  drawDiagram();
+  window.addEventListener("resize", drawDiagram);
+  window.addEventListener("beforeprint", () => { printing = true; drawDiagram(); });
+  window.addEventListener("afterprint", () => { printing = false; drawDiagram(); });
+  printMedia.addEventListener("change", drawDiagram);
+
+  var kinds = { actor: "利用者・関係者", component: "処理する部分", data: "データ", file: "ファイル", external: "外部", control: "制御" };
+  function selectNode(n, pointer = false) {
+    // Keep programmatic focus for reading order even on pointer activation.
+    panel.classList.toggle("pointer-focus", pointer);
+    panel.textContent = "";
+    panel.hidden = !n;
+    state.selected = n ? n.id : null;
+    if (n && !visible(n)) setSide(n.status === "removed" ? "before" : "after");
+    markDiagram();
+    if (!n) return;
+    var edges = (D.diagram.edges || []).filter(e => e.from === n.id || e.to === n.id);
+    var related = scenarios.filter(s => (s.affected || []).includes(n.id));
+    var close = el("button", { type: "button", text: "図に戻る" });
+    close.addEventListener("click", function () { selectNode(null); focusNode(n.id); });
+    fill("node-panel", [
+      el("div", { cls: "heading" }, el("h3", { id: "node-panel-title", text: n.label }), close),
+      el("p", { cls: "sub" }, chip(n.status, NODE_JA[n.status]), kinds[n.kind] || n.kind),
+      el("p", { text: n.detail }), claimList(n.claims, true),
+      edges.length ? el("details", { open: "" }, el("summary", { text: "つながり " + edges.length + " 件" }),
+        el("ul", null, ...edges.map(e => el("li", null, chip(e.status || "same", NODE_JA[e.status || "same"]), connection(e))))) : null,
+      related.length ? el("div", null, el("b", { text: "この部分に影響する問題" }),
+        el("ul", null, ...related.map(s => el("li", null, refLink(s.id, s.title))))) : null
+    ]);
+    if (!selfTesting) panel.focus();
+  }
+  var scenarioBox = byId("scenario-list"), scenarioDetail = byId("scenario-detail");
   function showScenario(s) {
     state.scenario = s;
-    Array.prototype.forEach.call(scenarioBox.querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(s && b.getAttribute("data-id") === s.id)); });
+    scenarioBox.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(!!s && b.dataset.id === s.id)));
     scenarioDetail.textContent = "";
     if (s) {
-      [el("div", { cls: "card", id: "scenario-card" },
-        el("h3", { text: s.title }), para("きっかけ:", s.trigger), para("変更前:", s.before), para("変更後:", s.after),
-        el("p", null, el("b", { text: "影響範囲 " }), (s.affected || []).map(function (id) { return nodesById[id] ? nodesById[id].label : id; }).join("、") || "なし"),
-        claimList(s.claims))].forEach(function (x) { scenarioDetail.appendChild(x); });
+      var affected = (s.affected || []).map(id => nodesById[id]);
+      fill("scenario-detail", [
+        el("h3", { text: s.title }), para("きっかけ", s.trigger), para("変更前", s.before), para("変更後", s.after),
+        para("影響を受ける部分", affected.map(n => n.label).join("、") || "なし"), claimList(s.claims, true),
+        el("a", { href: "#diagram", text: "影響を図で見る" })
+      ]);
     }
-    drawDiagram();
+    markDiagram();
   }
-  var nodeList = el("details", { cls: "node-list" }, el("summary", { text: "ノードを一覧から選ぶ（図が画面に収まらないとき）" }));
-  (D.diagram.nodes || []).slice().sort(function (a, b) { return a.layer - b.layer; }).forEach(function (n) {
-    var b = el("button", { type: "button" }, chip(n.status, NODE_JA[n.status]), n.label);
-    b.addEventListener("click", function () { state.selected = n.id; showNode(n); drawDiagram(); panel.scrollIntoView({ block: "nearest" }); });
-    nodeList.appendChild(b);
-  });
-  (D.scenarios || []).forEach(function (s) {
-    var b = el("button", { type: "button", "data-id": s.id, id: "item-" + s.id }, el("span", { cls: "ref", text: s.id }), s.title);
-    b.addEventListener("click", function () { showScenario(state.scenario && state.scenario.id === s.id ? null : s); });
+  function selectScenario(s) {
+    if (s && s.affected?.length && !s.affected.some(id => visible(nodesById[id]))) {
+      setSide(state.side === "before" ? "after" : "before");
+    }
+    showScenario(s);
+  }
+  byId("scenarios").querySelector("summary").textContent = "問題が起きたときの影響　" + scenarios.length + " 件";
+  byId("node-list").querySelector("summary").textContent = "図の項目から選ぶ　" + nodes.length + " 件";
+  scenarios.forEach(function (s) {
+    var b = el("button", { type: "button", "data-id": s.id, id: "item-" + s.id, text: s.title, "aria-pressed": "false" });
+    b.addEventListener("click", () => selectScenario(state.scenario === s ? null : s));
     scenarioBox.appendChild(b);
   });
-  fill("diagram-body", [
-    el("div", { cls: "toolbar" }, sideButtons[0], sideButtons[1]),
-    el("p", { cls: "legend" }, "枠の色: ", el("span", { cls: "added", text: "追加" }), "・", el("span", { cls: "changed", text: "変更" }), "・", el("span", { cls: "removed", text: "削除（破線）" }), "・", el("span", { cls: "same", text: "変更なし" }), "。シナリオを選ぶと影響範囲が紫で強調される。"),
-    svgBox,
-    nodeList,
-    el("div", { cls: "diagram-wrap" }, panel, el("div", null, el("h3", { text: "障害・影響シナリオ" }), (D.scenarios || []).length ? scenarioBox : empty("シナリオなし"), scenarioDetail))
-  ]);
-  drawDiagram();
+  byId("scenarios").addEventListener("toggle", function () { if (!this.open) showScenario(null); });
+  if (!scenarios.length) scenarioBox.appendChild(empty("問題が起きたときの影響は記載されていません。"));
+  nodes.slice().sort((a, b) => a.layer - b.layer).forEach(function (n) {
+    var b = el("button", { type: "button", id: "diagram-item-" + n.id }, chip(n.status, NODE_JA[n.status]), n.label);
+    b.addEventListener("click", event => selectNode(n, event.detail > 0));
+    byId("node-options").appendChild(b);
+  });
 
-  // Decisions
-  var reviewSet = S.review_decisions || [];
+  // Short, data-derived summaries stay visible when a chapter is closed.
+  var tests = D.tests || [], checks = M.checks || [], IA = D.iac || {}, MG = D.migration || {};
+  var claimed = tests.filter(t => t.kind === "claimed"), independent = tests.filter(t => t.kind === "independent");
+  var uncoveredFiles = (D.files || []).filter(f => !f.covered_by?.length);
+  function digest(id, ...parts) {
+    byId(id).querySelector("summary").appendChild(el("span", { cls: "digest" }, ...parts));
+  }
+  function warning(text) { return el("span", { cls: "warning", text }); }
+  function count(list) { return (list || []).length + " 件"; }
+  function conclusion(c) { return String(c.conclusion || c.status || "不明").toUpperCase(); }
+  function ciSummary() {
+    if (!checks.length) return "CI の結果なし";
+    var success = checks.filter(c => conclusion(c) === "SUCCESS").length;
+    if (success === checks.length) return "CI " + count(checks) + "すべて成功";
+    var failures = checks.filter(c => ["FAILURE", "FAILED", "ERROR", "TIMED_OUT", "STARTUP_FAILURE"].includes(conclusion(c))).length;
+    var other = checks.length - success - failures;
+    return warning("CI " + count(checks) + "のうち成功 " + success + " 件" +
+      (failures ? "、失敗 " + failures + " 件" : "") + (other ? "、保留・中止など " + other + " 件" : ""));
+  }
+  digest("decisions", count(D.decisions) + "。レビューで決めること " + count(reviewSet));
+  digest("migration", "移行手順と元に戻す手順。根拠 " + count(MG.claims));
+  var verified = "この分析で確かめたもの " + count(independent);
+  digest("tests", independent.length ? verified : warning(verified),
+    "、PR に書かれた結果 " + count(claimed) + "。", ciSummary());
+  var destructive = (IA.areas || []).find(a => a.area === "destructive");
+  if (IA.applies) digest("iac", IA.areas.length + " つの観点。", destructive ? warning("破壊的変更の所見　" + destructive.finding) : null);
+  else digest("iac", "対象外");
+  digest("checklist", count(D.checklist) + "。レビューする人向け");
+  var choices = (D.quiz || []).filter(q => q.kind === "choice").length;
+  digest("quiz", "選択問題 " + choices + " 問、説明問題 " + ((D.quiz || []).length - choices) + " 問");
+  digest("files", count(D.files) + "。", uncoveredFiles.length ? warning("うち " + count(uncoveredFiles) + "は説明なし") : "説明のないファイルはありません");
+  digest("claims", count(D.claims) + "。", Object.keys(STATUS_JA).map(k =>
+    STATUS_JA[k] + " " + count((D.claims || []).filter(c => c.status === k))).join("、"));
+  digest("unavailable", D.unavailable?.length ? warning(count(D.unavailable) + "を取得できませんでした") : "なし");
+
+  // Decision records distinguish the author's words, interpretation and missing records.
   var BASIS_JA = { author: "作者の記録", inference: "AI の推測", unrecorded: "記録なし" };
   var BASIS_CLS = { author: "fact", inference: "inference", unrecorded: "unknown" };
   function basisChip(b) { return chip("basis " + BASIS_CLS[b], BASIS_JA[b]); }
-  function reason(w) {
-    return el("div", null, el("p", null, el("b", { text: "理由: " }), basisChip(w.basis), w.basis === "unrecorded" ? "探した場所: " + w.searched : w.text),
-      evidenceList(w.evidence));
+  function record(item, label) {
+    return el("div", { cls: "entry" },
+      el("p", null, el("b", { text: label + "　" }), basisChip(item.basis),
+        item.basis === "unrecorded" ? "探した場所　" + item.searched : item.text || item.option),
+      item.option ? para("利点と難点", item.tradeoff || "記録なし") : null, evidenceList(item.evidence));
   }
-  function alternatives(list) {
-    if (list[0].basis === "unrecorded") return el("p", null, el("b", { text: "代替案: " }), basisChip("unrecorded"), "探した場所: " + list[0].searched);
-    return el("div", { cls: "table-wrap" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: "代替案" }), el("th", { text: "トレードオフ" }))),
-      el("tbody", null, ...list.map(function (a) {
-        return el("tr", null, el("td", null, basisChip(a.basis), a.option, evidenceList(a.evidence)),
-          a.tradeoff ? el("td", { text: a.tradeoff }) : el("td", { cls: "unknown", text: "記録なし" }));
-      }))));
-  }
-  fill("decisions-body", (D.decisions || []).map(function (d) {
-    return el("details", { id: "item-" + d.id, cls: "card", open: reviewSet.indexOf(d.id) >= 0 ? "" : null },
-      el("summary", null, el("span", { cls: "ref", text: d.id }), reviewSet.indexOf(d.id) >= 0 ? chip("high", "レビューで判断") : null, d.title),
-      para("選んだもの:", d.chosen), reason(d.why), alternatives(d.alternatives),
-      claimList(d.claims));
-  }).concat((D.decisions || []).length ? [] : [empty("設計判断なし")]));
-  if ((D.decisions || []).length) document.getElementById("decisions-body").prepend(el("p", { cls: "legend" }, ...[["author", "PR や設計書に書かれている（引用つき）"], ["inference", "書かれておらず、分析した AI が考えた"], ["unrecorded", "探したが見つからない"]].map(function (x) { return el("span", { cls: "basis-note" }, basisChip(x[0]), x[1]); })));
+  fill("decisions-body", D.decisions?.length ? [
+    el("p", { cls: "sub" }, ...[["author", "PR や設計書から引用"], ["inference", "記述がなく AI が推測"], ["unrecorded", "探したが見つからない"]]
+      .map(x => el("span", { cls: "basis-note" }, basisChip(x[0]), x[1]))),
+    ...D.decisions.map(function (d) {
+      return el("details", { id: "item-" + d.id },
+        el("summary", null, el("span", null, el("span", { cls: "ref", text: d.id }),
+          reviewSet.includes(d.id) ? chip("changed", "レビューで判断") : null, d.title)),
+        el("div", { cls: "entry" }, para("選んだもの", d.chosen)), record(d.why, "理由"),
+        ...d.alternatives.map(a => record(a, "代替案")), claimList(d.claims));
+    })
+  ] : [empty("判断の記載はありません。")]);
 
-  // Tests
-  function testCard(t) {
-    return el("div", { cls: "card", id: "item-" + t.id }, el("h3", null, el("span", { cls: "ref", text: t.id }), t.title),
+  function testEntry(t) {
+    return el("div", { cls: "entry", id: "item-" + t.id }, el("h3", null, el("span", { cls: "ref", text: t.id }), t.title),
       t.command ? el("p", null, el("b", { text: "コマンド " }), el("code", { text: t.command })) : null,
-      para("結果:", t.result), t.ran_at ? para("実行:", t.ran_at) : null, claimList(t.claims));
+      para("結果", t.result), para("実行時刻", t.ran_at), claimList(t.claims));
   }
-  var claimed = tests.filter(function (t) { return t.kind === "claimed"; }), independent = tests.filter(function (t) { return t.kind === "independent"; });
   fill("tests-body", [
     el("div", { cls: "grid" },
-      el("div", null, el("h3", { text: "PR に記載された結果（この分析では再実行していない）" }), ...(claimed.length ? claimed.map(testCard) : [empty("なし")])),
-      el("div", null, el("h3", { text: "この分析で独立に確かめたこと" }), ...(independent.length ? independent.map(testCard) : [empty("独立検証なし。PR 記載の結果だけで判断しないこと")]))),
-    el("h3", { text: "CI チェック（収集時点）" }),
-    (M.checks || []).length ? el("ul", null, ...M.checks.map(function (c) { return el("li", null, chip(c.conclusion === "success" || c.conclusion === "SUCCESS" ? "added" : "removed", String(c.conclusion || c.status || "不明")), link(c.url, c.name || "(名前なし)")); })) : empty("取得できなかった")
+      el("div", null, el("h3", { text: "この分析で確かめたこと" }),
+        ...(independent.length ? independent.map(testEntry) : [empty("この分析で確かめたテストはありません。PR の記載だけで判断しないでください。")])),
+      el("div", null, el("h3", { text: "PR に書かれた結果（ここでは再実行していません）" }),
+        ...(claimed.length ? claimed.map(testEntry) : [empty("なし")]))),
+    el("h3", { text: "収集時の CI" }),
+    checks.length ? el("ul", null, ...checks.map(c => el("li", null,
+      chip(conclusion(c) === "SUCCESS" ? "added" : "removed", String(c.conclusion || c.status || "不明")), link(c.url, c.name || "名前なし"))))
+      : empty("結果を取得できませんでした。")
   ]);
-
-  // Migration
-  var MG = D.migration || {};
   fill("migration-body", [el("div", { cls: "grid" },
-    el("div", { cls: "card" }, el("h3", { text: "移行（適用の手順と順序）" }), el("p", { text: MG.forward })),
-    el("div", { cls: "card" }, el("h3", { text: "ロールバック" }), el("p", { text: MG.rollback }))), claimList(MG.claims)]);
+    el("div", null, el("h3", { text: "移行の手順と順序" }), el("p", { text: MG.forward })),
+    el("div", null, el("h3", { text: "元に戻す手順" }), el("p", { text: MG.rollback }))), claimList(MG.claims)]);
+  var AREA_JA = { iam: "アクセス権限", network: "ネットワーク", "data-protection": "データ保護", availability: "サービスの継続性", destructive: "破壊的変更" };
+  fill("iac-body", IA.applies ? IA.areas.map(a => el("div", { cls: "entry" },
+    el("h3", { text: AREA_JA[a.area] || a.area }), el("p", { text: a.finding }), claimList(a.claims))) :
+    [el("p", null, chip("same", "対象外"), IA.reason || "")]);
 
-  // IaC
-  var IA = D.iac || {};
-  var AREA_JA = { iam: "IAM", network: "ネットワーク", "data-protection": "データ保護", availability: "可用性", destructive: "破壊的変更" };
-  fill("iac-body", IA.applies ? [el("div", { cls: "table-wrap" }, el("table", null, el("thead", null, el("tr", null, el("th", { text: "観点" }), el("th", { text: "所見" }), el("th", { text: "根拠" }))),
-    el("tbody", null, ...(IA.areas || []).map(function (a) { return el("tr", null, el("td", { text: AREA_JA[a.area] || a.area }), el("td", { text: a.finding }), el("td", null, claimList(a.claims))); }))))]
-    : [el("p", null, chip("same", "対象外"), IA.reason || "")]);
-
-  // Open items
-  fill("open-body", (D.open_items || []).length ? (D.open_items || []).map(function (o) {
-    return el("details", { id: "item-" + o.id, cls: "card", open: "" }, el("summary", null, el("span", { cls: "ref", text: o.id }), o.title), el("p", { text: o.detail }), o.owner ? para("判断する人:", o.owner) : null, claimList(o.claims));
-  }) : [empty("未解決事項なし")]);
-
-  // Checklist
-  fill("checklist-body", [el("p", { cls: "notice", text: "チェックは手元の確認用で、保存も送信もしない。承認の記録ではない。" })].concat((D.checklist || []).map(function (k) {
-    var id = "chk-" + k.id;
-    return el("div", { id: "item-" + k.id }, el("input", { type: "checkbox", id: id }), " ", el("label", { "for": id, text: k.text }), " ", ...(k.refs || []).map(refLink));
-  })));
+  fill("checklist-body", [el("p", { cls: "notice", text: "チェックは手元の確認用です。保存も送信もされず、承認の記録にはなりません。" }),
+    ...(D.checklist || []).map(k => el("div", { cls: "check", id: "item-" + k.id },
+      el("label", null, el("input", { type: "checkbox", id: "chk-" + k.id }), el("span", null, el("span", { cls: "ref", text: k.id }), k.text)),
+      el("span", null, ...(k.refs || []).map(refLink))))]);
 
   // Quiz
-  var quizBox = [el("p", { cls: "notice", text: "クイズは理解の自己点検で、結果は記録しない。正答しても承認やレビューの代わりにはならない。" })];
+  var quizBox = [el("p", { cls: "notice", text: "理解を確かめるための問題です。回答は記録されず、承認やレビューの代わりにはなりません。" })];
   (D.quiz || []).forEach(function (q, qi) {
-    var card = el("div", { cls: "card", id: "item-" + q.id }, el("h3", null, el("span", { cls: "ref", text: q.id }), q.kind === "choice" ? "シナリオ問題" : "説明問題"), el("p", { text: q.question }));
-    var fb = el("div", { cls: "feedback", hidden: "" });
+    var card = el("div", { cls: "entry", id: "item-" + q.id }, el("h3", null, el("span", { cls: "ref", text: q.id }), q.kind === "choice" ? "選択問題" : "説明問題"), el("p", { text: q.question }));
+    var fb = el("div", { cls: "feedback", hidden: "", "aria-live": "polite" });
     if (q.kind === "choice") {
       q.choices.forEach(function (c, ci) {
         var rid = "q" + qi + "c" + ci;
-        card.appendChild(el("div", null, el("input", { type: "radio", name: "q" + qi, id: rid, value: String(ci) }), " ", el("label", { "for": rid, text: c.text })));
+        card.appendChild(el("label", null, el("input", { type: "radio", name: "q" + qi, id: rid, value: String(ci) }), c.text));
       });
       var check = el("button", { type: "button", text: "答え合わせ" });
       check.addEventListener("click", function () {
         var picked = card.querySelector("input[type=radio]:checked");
         fb.hidden = false; fb.textContent = "";
-        if (!picked) { fb.appendChild(el("p", { text: "選択肢を 1 つ選ぶ。" })); return; }
+        if (!picked) { fb.appendChild(el("p", { text: "選択肢を 1 つ選んでください。" })); return; }
         var c = q.choices[Number(picked.value)];
-        [el("p", null, chip(c.correct ? "added" : "removed", c.correct ? "正解" : "不正解"), c.feedback), para("根拠:", q.rationale), claimList(q.claims)].forEach(function (x) { if (x) fb.appendChild(x); });
+        [el("p", null, chip(c.correct ? "added" : "removed", c.correct ? "正解" : "不正解"), c.feedback), para("根拠", q.rationale), claimList(q.claims)].forEach(function (x) { if (x) fb.appendChild(x); });
       });
       card.appendChild(check);
     } else {
-      card.appendChild(el("textarea", { rows: "4", style: "width:100%", "aria-label": "自分の説明" }));
-      var reveal = el("button", { type: "button", text: "観点を見て自己採点" });
+      card.appendChild(el("textarea", { rows: "4", "aria-label": "自分の説明" }));
+      var reveal = el("button", { type: "button", text: "説明に含める点を確認する" });
       reveal.addEventListener("click", function () {
         fb.hidden = false; fb.textContent = "";
-        fb.appendChild(el("p", { text: "自分の説明に含まれていた観点にチェックを入れる。" }));
+        fb.appendChild(el("p", { text: "自分の説明に含めた点にチェックを入れてください。" }));
         var boxes = q.rubric.map(function (r, ri) {
           var id = "q" + qi + "r" + ri, input = el("input", { type: "checkbox", id: id });
-          fb.appendChild(el("div", null, input, " ", el("label", { "for": id, text: r.point })));
+          fb.appendChild(el("label", null, input, r.point));
           return input;
         });
         var result = el("div");
-        var grade = el("button", { type: "button", text: "フィードバック" });
+        var grade = el("button", { type: "button", text: "結果を見る" });
         grade.addEventListener("click", function () {
           result.textContent = "";
           var missing = q.rubric.filter(function (r, ri) { return !boxes[ri].checked; });
-          result.appendChild(el("p", null, chip(missing.length ? "changed" : "added", (q.rubric.length - missing.length) + " / " + q.rubric.length), missing.length ? "足りなかった観点:" : "すべての観点を説明できている。"));
-          missing.forEach(function (r) { result.appendChild(el("div", { cls: "card" }, el("b", { text: r.point }), el("p", { text: r.if_missing }), claimList(r.claims))); });
-          [para("根拠:", q.rationale), claimList(q.claims)].forEach(function (x) { if (x) result.appendChild(x); });
+          result.appendChild(el("p", null, chip(missing.length ? "changed" : "added", (q.rubric.length - missing.length) + " / " + q.rubric.length), missing.length ? "説明に足りなかった点" : "すべての点を説明できています。"));
+          missing.forEach(function (r) { result.appendChild(el("div", { cls: "entry" }, el("b", { text: r.point }), el("p", { text: r.if_missing }), claimList(r.claims))); });
+          [para("根拠", q.rationale), claimList(q.claims)].forEach(function (x) { if (x) result.appendChild(x); });
         });
         fb.appendChild(grade); fb.appendChild(result);
       });
@@ -511,76 +985,191 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
     var covered = f.covered_by && f.covered_by.length;
     tbody.appendChild(el("tr", { cls: covered ? "" : "uncovered", "data-covered": covered ? "1" : "0" },
       el("td", { cls: "mono", text: f.status }), el("td", null, link(f.url, f.path)), el("td", { cls: "mono", text: "+" + f.additions + " −" + f.deletions }),
-      el("td", { text: f.role }), el("td", null, covered ? el("span", null, ...f.covered_by.map(refLink)) : el("span", { cls: "removed", text: "説明なし: " + (f.uncovered_reason || "") }))));
+      el("td", { text: f.role }), el("td", null, covered ? el("span", null, ...f.covered_by.map(refLink)) : el("span", { cls: "removed", text: "説明なし　" + (f.uncovered_reason || "") }))));
   });
   onlyUncovered.addEventListener("change", function () {
     Array.prototype.forEach.call(tbody.children, function (tr) { tr.hidden = onlyUncovered.checked && tr.getAttribute("data-covered") === "1"; });
   });
-  fill("files-body", [el("div", { cls: "toolbar" }, onlyUncovered, el("label", { "for": "only-uncovered", text: "説明に対応がないファイルだけ表示（" + uncoveredFiles.length + " 件）" })),
-    el("div", { cls: "table-wrap" }, el("table", { id: "files-table" }, el("thead", null, el("tr", null, el("th", { text: "状態" }), el("th", { text: "パス（head 固定）" }), el("th", { text: "差分" }), el("th", { text: "役割" }), el("th", { text: "説明している箇所" }))), tbody)),
-    (M.linked_docs || []).length ? el("details", null, el("summary", { text: "関連文書の候補（収集時の自動抽出）" }), el("ul", null, ...M.linked_docs.map(function (p) { return el("li", { cls: "mono", text: p }); }))) : null]);
+  fill("files-body", [el("label", null, onlyUncovered, "説明のないファイルだけ表示（" + count(uncoveredFiles) + "）"),
+    el("div", { cls: "table-wrap" }, el("table", { id: "files-table" }, el("thead", null, el("tr", null, el("th", { text: "状態" }), el("th", { text: "ファイルの場所" }), el("th", { text: "差分" }), el("th", { text: "役割" }), el("th", { text: "説明している箇所" }))), tbody)),
+    (M.linked_docs || []).length ? el("details", null, el("summary", { text: "関連文書の候補（収集時に自動抽出、" + count(M.linked_docs) + "）" }), el("ul", null, ...M.linked_docs.map(function (p) { return el("li", { cls: "mono", text: p }); }))) : null]);
+
+  // References back to the sheet live with the evidence, outside the reading flow.
+  var references = [...risks, ...openItems, ...scenarios];
+  function backlinks(items) {
+    if (!items.length) return null;
+    return el("p", { cls: "sub" }, "紙面の関連項目　", ...items.map(function (item) {
+      var a = refLink(item.id);
+      a.title = item.title;
+      a.setAttribute("aria-label", item.id + " " + item.title);
+      return a;
+    }));
+  }
+  fill("sources", [backlinks(references.filter(item => !item.claims?.length))]);
 
   // Claims
   fill("claims-body", (D.claims || []).map(function (c) {
-    return el("details", { id: "claim-" + c.id }, el("summary", null, chip(c.status, STATUS_JA[c.status]), el("span", { cls: "ref", text: c.id }), c.text),
-      c.searched ? para("探した場所:", c.searched) : null,
-      evidenceList(c.evidence));
+    return el("details", { id: "claim-" + c.id }, el("summary", null, el("span", null, chip(c.status, STATUS_JA[c.status]), el("span", { cls: "ref", text: c.id }), c.text)),
+      c.searched ? para("探した場所", c.searched) : null,
+      evidenceList(c.evidence), backlinks(references.filter(item => item.claims?.includes(c.id))));
   }));
 
   // Unavailable
-  fill("unavailable-body", (D.unavailable || []).length ? [el("ul", null, ...D.unavailable.map(function (u) { return el("li", null, el("b", { text: u.what + ": " }), u.why); }))] : [empty("なし")]);
+  fill("unavailable-body", (D.unavailable || []).length ? [el("ul", null, ...D.unavailable.map(function (u) { return el("li", null, el("b", { text: u.what + "　" }), u.why); }))] : [empty("なし")]);
+
+  // Direct URL fragments, history navigation and repeat clicks share the same reveal path.
+  function reveal(hash, focus = true) {
+    var id;
+    try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+    var target = byId(id);
+    if (!target) return;
+    var chapter = target.closest("[data-for]");
+    if (chapter && document.body.dataset.mode !== "both" && document.body.dataset.mode !== chapter.dataset.for) setMode("both");
+    for (var parent = target; parent; parent = parent.parentElement) {
+      if (parent.tagName === "DETAILS") parent.open = true;
+    }
+    if (!focus) return;
+    var scenario = scenarios.find(s => id === "item-" + s.id);
+    if (scenario) selectScenario(scenario);
+    var node = nodes.find(n => id === "diagram-item-" + n.id);
+    if (node) {
+      selectNode(node);
+      target = panel;
+    }
+    if (selfTesting) return;
+    if (target.tagName === "DETAILS") target = target.querySelector("summary");
+    if (!target.matches("button,summary,a,input,textarea")) target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "start" });
+  }
+  document.addEventListener("click", function (event) {
+    var a = event.target.closest('a[href^="#"]');
+    if (!a || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    var hash = a.getAttribute("href");
+    if (selfTesting || hash === location.hash) {
+      event.preventDefault();
+      reveal(hash);
+    } else {
+      // Let the browser keep the URL and history. Open the destination
+      // synchronously, before its default fragment scroll.
+      reveal(hash, false);
+    }
+  });
+  window.addEventListener("hashchange", () => reveal(location.hash));
+  if (!selfTesting && location.hash) reveal(location.hash);
 
   // Self test: open with #selftest. Results go to the page title and a pre element.
   if (location.hash === "#selftest") {
     var r = { ok: true, errors: [], info: {} };
     function fail(m) { r.ok = false; r.errors.push(m); }
+    r.info.sheet_height = Math.round(byId("sheet").getBoundingClientRect().height);
+    var lastBottom = -1;
+    ["title", "lead", "diagram", "overview", "open"].forEach(function (id) {
+      var part = byId(id);
+      if (!part || !byId("sheet").contains(part) || part.closest("details:not([open])") ||
+          !part.offsetHeight || part.getBoundingClientRect().top < lastBottom - 1) {
+        fail("sheet: missing, closed or out of order: " + id);
+      } else lastBottom = part.getBoundingClientRect().bottom;
+    });
+    ["about", "problem", "change"].forEach(function (key) {
+      var text = byId("lead-" + key);
+      if (!text.offsetHeight || text.textContent !== S[key]) fail("summary hidden or missing: " + key);
+    });
+    if (byId("title").textContent !== S.headline) fail("headline mismatch");
+    ["decisions", "migration", "tests", "iac", "checklist", "quiz", "files", "claims", "unavailable"].forEach(function (id) {
+      if (!chapters.includes(byId(id)) || !byId(id).querySelector("summary .digest")?.textContent)
+        fail("missing details or summary: " + id);
+    });
+    if (byId("more").querySelector("details[open]")) fail("details are not closed initially");
+    if (byId("more").getBoundingClientRect().top < lastBottom - 1) fail("details precede the sheet");
+    var titles = risks.filter(item => item.severity === "high" || item.severity === "medium");
+    if (titles.length && titles.length < risks.length && (!byId("less") || byId("less").open)) fail("low risks not grouped");
+    var prominent = (titles.length ? titles : risks).concat(D.open_items || []);
+    prominent.forEach(function (item) {
+      var title = byId("item-" + item.id).querySelector("summary");
+      if (!title.offsetHeight || !title.textContent.includes(item.title)) fail("not readable on sheet: " + item.id);
+    });
+    reviewSet.forEach(function (id) {
+      if (!Array.from(byId("review").querySelectorAll("a")).some(function (a) {
+        return a.offsetHeight && a.getAttribute("href") === "#" + encodeURIComponent(targetOf(id));
+      })) fail("review decision missing: " + id);
+    });
+    var beforeBoxes = new Map();
     ["before", "after"].forEach(function (side) {
-      state.side = side; drawDiagram();
-      var want = (D.diagram.nodes || []).filter(visible).length;
-      var got = svgBox.querySelectorAll(".node").length;
+      setSide(side);
+      var graph = activeGraph();
+      var origin = svgBox.getBoundingClientRect();
+      graph.querySelectorAll(".node").forEach(function (g) {
+        var id = g.dataset.id, rect = g.querySelector("rect").getBoundingClientRect();
+        var position = [rect.left - origin.left, rect.top - origin.top, rect.width, rect.height];
+        if (side === "before") beforeBoxes.set(id, position);
+        else if (visible(nodesById[id], "before")) {
+          var prior = beforeBoxes.get(id);
+          if (!prior || position.some((v, i) => Math.abs(v - prior[i]) > 0.01))
+            fail("box moved or resized between diagrams: " + id);
+        }
+      });
+      if (svgBox.scrollWidth > svgBox.clientWidth + 1 || graph.getBoundingClientRect().width > svgBox.clientWidth + 1)
+        fail(side + ": diagram scrolls sideways");
+      var scale = graph.getBoundingClientRect().width / graph.viewBox.baseVal.width;
+      var want = (D.diagram.nodes || []).filter(n => visible(n)).length;
+      var got = graph.querySelectorAll(".node").length;
       if (want !== got) fail(side + ": " + got + " nodes drawn, " + want + " expected");
-      var rects = Array.prototype.map.call(svgBox.querySelectorAll(".node rect"), function (n) { return n.getBBox(); });
+      var rects = Array.prototype.map.call(graph.querySelectorAll(".node rect"), function (n) { return n.getBBox(); });
       rects.forEach(function (a, i) { rects.slice(i + 1).forEach(function (b) { if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) fail(side + ": nodes overlap"); }); });
-      var boxes = Array.prototype.map.call(svgBox.querySelectorAll(".node"), function (g) { return { id: g.getAttribute("data-id"), b: g.querySelector("rect").getBBox() }; });
-      Array.prototype.forEach.call(svgBox.querySelectorAll("path.edge"), function (path) {
+      var boxes = Array.prototype.map.call(graph.querySelectorAll(".node"), function (g) { return { id: g.getAttribute("data-id"), b: g.querySelector("rect").getBBox() }; });
+      var edges = graph.querySelectorAll("path.edge");
+      if (edges.length !== edgesFor(side).length) fail(side + ": missing edges");
+      Array.prototype.forEach.call(edges, function (path) {
         var ends = path.querySelector("title").textContent, len = path.getTotalLength();
         for (var at = 0; at <= len; at += 3) {
           var pt = path.getPointAtLength(at);
           boxes.forEach(function (o) {
-            if (ends.indexOf(nodesById[o.id].label) >= 0) return;
+            if (path.dataset.from === o.id || path.dataset.to === o.id) return;
             if (pt.x > o.b.x + 1 && pt.x < o.b.x + o.b.width - 1 && pt.y > o.b.y + 1 && pt.y < o.b.y + o.b.height - 1) fail(side + ": edge " + ends + " crosses node " + o.id);
           });
         }
       });
       r.errors = r.errors.filter(function (m, i, all) { return all.indexOf(m) === i; });
-      Array.prototype.forEach.call(svgBox.querySelectorAll(".node text:not([font-size]) tspan"), function (t) { if (t.getComputedTextLength() > NW - 8) fail(side + ": label overflows: " + t.textContent); });
-      Array.prototype.forEach.call(svgBox.querySelectorAll(".node"), function (g) {
-        var id = g.getAttribute("data-id");
+      Array.prototype.forEach.call(graph.querySelectorAll(".node"), function (g) {
+        var id = g.getAttribute("data-id"), box = g.querySelector("rect").getBBox();
+        if (box.x < 0 || box.y < 0 || box.x + box.width > graph.viewBox.baseVal.width ||
+            box.y + box.height > graph.viewBox.baseVal.height) fail(side + ": box outside diagram: " + id);
+        if (box.height * scale < 40) fail(side + ": small target: " + id);
+        g.querySelectorAll("text").forEach(function (t) {
+          var bounds = t.getBBox();
+          if (t.getComputedTextLength() > box.width - 8 || bounds.x < box.x || bounds.y < box.y ||
+              bounds.x + bounds.width > box.x + box.width || bounds.y + bounds.height > box.y + box.height)
+            fail(side + ": label overflows: " + t.textContent);
+          if (parseFloat(getComputedStyle(t).fontSize) * scale < 11.99) fail(side + ": small label: " + id);
+        });
         g.dispatchEvent(new MouseEvent("click", { bubbles: true }));
         var title = document.getElementById("node-panel-title");
         if (!title || title.textContent !== nodesById[id].label) fail(side + ": selecting " + id + " did not show it");
       });
       r.info[side + "_nodes"] = got;
+      selectNode(null);
+      (D.scenarios || []).forEach(function (s) {
+        showScenario(s);
+        var wanted = (s.affected || []).filter(function (id) { return nodesById[id] && visible(nodesById[id]); });
+        var marked = Array.from(graph.querySelectorAll(".node.hit"));
+        if (wanted.length !== marked.length || marked.some(function (n) { return !wanted.includes(n.dataset.id); }))
+          fail("scenario " + s.id + ": " + marked.length + " nodes marked, " + wanted.length + " expected");
+      });
+      showScenario(null);
     });
-    state.side = "after";
-    (D.scenarios || []).forEach(function (s) {
-      showScenario(s);
-      var want = (s.affected || []).filter(function (id) { return nodesById[id] && visible(nodesById[id]); }).length;
-      var got = svgBox.querySelectorAll(".node.hit").length;
-      if (want !== got) fail("scenario " + s.id + ": " + got + " nodes marked, " + want + " expected");
-    });
-    showScenario(null);
+    setSide("after");
     (D.quiz || []).forEach(function (q) {
       var card = document.getElementById("item-" + q.id);
       if (q.kind === "choice") {
         var ci = q.choices.findIndex(function (c) { return c.correct; });
         card.querySelectorAll("input[type=radio]")[ci].checked = true;
         card.querySelector("button").click();
-        if (card.querySelector(".feedback").textContent.indexOf("正解") < 0) fail("quiz " + q.id + ": correct choice not accepted");
+        if (card.querySelector(".feedback .chip")?.textContent !== "正解") fail("quiz " + q.id + ": correct choice not accepted");
       } else {
         card.querySelector("button").click();
         var buttons = card.querySelectorAll(".feedback button"); buttons[buttons.length - 1].click();
-        if (card.querySelector(".feedback").textContent.indexOf("足りなかった観点") < 0) fail("quiz " + q.id + ": no feedback for missing points");
+        if (card.querySelector(".feedback").textContent.indexOf("説明に足りなかった点") < 0) fail("quiz " + q.id + ": no feedback for missing points");
       }
     });
     var rowsDrawn = document.querySelectorAll("#files-table tbody tr").length;
@@ -595,11 +1184,35 @@ body[data-mode="reviewer"] [data-for="author"], body[data-mode="author"] [data-f
     if (rowsDrawn !== (D.files || []).length) fail("files: " + rowsDrawn + " rows, " + (D.files || []).length + " expected");
     Array.prototype.forEach.call(document.querySelectorAll("a[href]"), function (a) {
       var h = a.getAttribute("href");
-      if (h.charAt(0) === "#") { if (!document.getElementById(h.slice(1))) fail("broken anchor " + h); return; }
+      if (h.charAt(0) === "#") { if (!byId(decodeURIComponent(h.slice(1)))) fail("broken anchor " + h); return; }
       if (h.indexOf("https://") !== 0) fail("link is not https: " + h);
       if (/\/blob\//.test(h) && !/\/blob\/[0-9a-f]{40}\//.test(h)) fail("link not pinned to a commit: " + h);
     });
-    ["reviewer", "author", "both"].forEach(function (mode) { setMode(mode); r.info["visible_sections_" + mode] = Array.prototype.filter.call(document.querySelectorAll("main > section"), function (s) { return s.offsetParent !== null; }).length; });
+    // Exercise real link clicks from closed destinations, including nested items.
+    var checked = new Set();
+    document.querySelectorAll('a[href^="#"]').forEach(function (a) {
+      var hash = a.getAttribute("href");
+      if (checked.has(hash)) return;
+      checked.add(hash);
+      var dest = byId(decodeURIComponent(hash.slice(1)));
+      if (!dest) return;
+      for (var p = dest; p; p = p.parentElement) if (p.tagName === "DETAILS") p.open = false;
+      a.click();
+      if (!dest.getClientRects().length || !dest.offsetHeight || dest.closest("details:not([open])")) fail("link target not revealed: " + hash);
+    });
+    r.info.anchors = checked.size;
+    setMode("both");
+    setAll(true);
+    if (byId("more").querySelector("details:not([open])")) fail("expand all missed an item");
+    if (document.documentElement.scrollWidth > window.innerWidth + 1) fail("expanded page scrolls sideways");
+    setAll(false);
+    if (byId("more").querySelector("details[open]")) fail("collapse all missed an item");
+    ["reviewer", "author", "both"].forEach(function (mode) {
+      setMode(mode);
+      r.info["visible_sections_" + mode] = Array.from(document.querySelectorAll("#sheet > section, #more > details")).filter(function (s) { return s.offsetParent !== null; }).length;
+      if (!!byId("quiz").offsetHeight !== (mode !== "reviewer") || !!byId("checklist").offsetHeight !== (mode !== "author"))
+        fail("wrong sections in " + mode);
+    });
     setMode(D.mode || "both");
     r.info.width = window.innerWidth;
     r.info.scroll_width = document.documentElement.scrollWidth;
