@@ -27,8 +27,9 @@ description: 作業開始時の snapshot と今の資料を比べ、作業が依
    script が比べるのは revision だけである。決定の中身と影響は手順 5 で判断する。
 5. 変わった source を読み、決定 ID・status・根拠 revision の差分、追加・削除・置換・矛盾を列挙する。設計・コード・検証への影響を評価し、影響なしにも根拠を付ける。`optional_changed` も同じように見る。
 6. 判定する。
-   - BLOCKED: UNKNOWN、前提に関わるのに読めない `unmapped`、重大な矛盾、古い決定に依存したままの成果物。影響があれば再設計・再検証し、もう一度実行する。
+   - BLOCKED: UNKNOWN、前提に関わるのに読めない `unmapped`、baseline の後に生じたか変わった重大な矛盾、古い決定に依存したままの成果物。影響があれば再設計・再検証し、もう一度実行する。止めるのは、その前提に依存する作業だけにする。止める作業と、確かめた前提だけで進められる作業を分けて報告する。進められる作業が無ければ、無いと書く。
    - PASS: UNCHANGED か、変化をすべて評価して対応が済んだとき。確認した時点と範囲に限る。`accepted_gaps` に残る source は確認していないので、report と報告に必ず書く。
+   - baseline に記録済みで変わっていない矛盾は、判定を変えない。解決済みとは扱わず、「着手時からの矛盾」として判定と分けて報告し、この節目で解決が要るかを人が判断できるようにする。
 7. `freshness-report.json` に baseline/current の snapshot ID、map revision、対象 head、確認時刻、source coverage、script の出力、差分、影響、受け入れた欠落、`out_of_scope`、判定（PASS / BLOCKED）を保存。PASS になったら、次の確認では current を baseline にする。`unmapped` が残れば maintain-context-map に渡す。
 
 ## 受け入れた欠落
