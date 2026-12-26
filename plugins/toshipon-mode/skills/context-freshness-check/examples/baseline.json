@@ -1,0 +1,29 @@
+{
+  "snapshot_id": "sample-1",
+  "map_revision": "m1",
+  "sources": {
+    "adr": {
+      "ok": true,
+      "revision": "3b18e512dba79e4c8300dd08aeb37f8e728b8dad",
+      "locator": "docs/adr.md",
+      "retrieved_at": "2026-01-05T10:00:00+09:00"
+    },
+    "minutes": {
+      "ok": false,
+      "revision": null,
+      "locator": "minutes/weekly",
+      "retrieved_at": "2026-01-05T10:00:00+09:00",
+      "error": "閲覧権限がない"
+    }
+  },
+  "decisions": [
+    {
+      "id": "D-1",
+      "summary": "ログインは OIDC を使う",
+      "status": "accepted",
+      "evidence": [{"source": "adr", "revision": "3b18e512dba79e4c8300dd08aeb37f8e728b8dad"}],
+      "approval": "既定ブランチへのマージ",
+      "affects": ["docs/login.md"]
+    }
+  ]
+}
