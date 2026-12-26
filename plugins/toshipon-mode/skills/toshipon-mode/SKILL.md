@@ -34,7 +34,13 @@ description: 非自明なタスクの標準エントリポイント。playbook �
 - 要求定義・設計書・仕様書などの成果物ドキュメントを、Confluence の記事、Slack の議論、規制文書（FISC、US-SOX、SOC1 など）、既存システムから起こす → Doc playbooks（Doc discovery、Doc question loop、Doc author）。ドキュメント作業の証拠は出典である。台帳と札の規約は [`references/doc-workspace.md`](references/doc-workspace.md) に従い、出典のない事実は書かずに質問票に起こす。規制の条項番号や統制 ID を記憶から書かない。
 - commit 前 → diff の prose とコメントに **unslop** をかけ、次に `/verification-loop`。
 - 変更の影響範囲の評価 → **blast-radius** skill。
-- UI / CLI / service の出荷 → driver skill。ブラウザと web UI は `claude-in-chrome` か `superset:browser` を使う。CLI・server・desktop app は組み込みの `run` skill を使う。iOS simulator の UI は `e2e-replay` を使う。生成済みの `verify-<app>` skill を持つリポジトリはまずそれを使い、リポジトリに自身を動かす scripted な方法がない場合は **create-verification-skill** で生成する。バグ修正の場合は、まず同じ surface で自分自身で再現する。ユーザーに渡すのは、Bug fix step 1 の限定的な例外の下でのみとする。
+- UI / CLI / service の出荷 → driver skill。ブラウザと web UI は `claude-in-chrome` か `superset:browser` を使う。CLI・server・desktop app は組み込みの `run` skill を使う。iOS simulator の UI は `e2e-replay` を使う。生成済みの `verify-<app>` skill を持つリポジトリはまずそれを使う。無いときに **create-verification-skill** で作るかは、次の項目で決める。バグ修正の場合は、まず同じ surface で自分自身で再現する。ユーザーに渡すのは、Bug fix step 1 の限定的な例外の下でのみとする。
+- 実行時の挙動を変える変更（IaC を含む）→ 実装前に、確かめる要求と期待値を決め、検証の手段を次の順で選ぶ。
+  1. 既存の `verify-<app>` skill か、アプリを動かす検証 script がある → それを使い、足りない分だけ足す。skill の一覧に出なくても repo にあることがあるので、`git ls-files | grep -iE 'verify|e2e|smoke'` などで、`.claude/skills`、`.cursor/skills`、`verify/`、`scripts/` も含めて探す。見つけたのに使えなかったときは、その名前と理由を PR 本文の検証の節に書く。
+  2. 無く、同じ検証を繰り返す見込みがある → **create-verification-skill** を起動し、実装前に作る。見込みは、依頼・issue・計画に同じ箇所の変更が続くと書かれているか、履歴で同じ手動の検証が繰り返されているかで判断する。分からなければ次に進む。
+  3. 一度きり → skill は作らず、手順と結果を PR に残す。
+
+  どれを選んでも、PR 本文（下書きを含む）の検証の節に `要求 | 操作 | 期待 | 実測 | 状態` の 5 列の表を置く。書き方は [verification evidence](references/verification-evidence.md) に従う。文言だけの変更など対象外の場合は、その理由を報告に書く。
 - ベンチマークを走らせる、自分で perf を測る、測った speedup や regression を報告する → その数値を報告したり行動に移したりする前に [`references/benchmark-checklist.md`](references/benchmark-checklist.md) を通し、[explain-the-number](references/principles/explain-the-number.md) を適用する。
 - あらゆる PR ステータス要求（「PR X を確認して」「green にして」「レビューコメントに対応して」）→ 独自の polling loop ではなく `/pr-feedback` と `/check-github-ci` を使う。PR を開いただけでは発動しない。
 - 自動 PR レビュー bot や agentic security review がコメントした → 懐疑的な姿勢を取る。それらは本物のバグも拾うが、非問題や nitpick も報告するので、それぞれを内容で評価し、ノイズはコードを書き換えるのではなく具体的な理由で却下する。fix / dismiss / ask の triage は [`references/review-bot-triage.md`](references/review-bot-triage.md) に従う。

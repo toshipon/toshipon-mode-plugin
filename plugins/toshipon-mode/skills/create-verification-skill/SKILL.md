@@ -9,6 +9,16 @@ description: 実アプリを実際に起動・操作して証拠を残す repo �
 
 これは、PR の前にリポジトリの既存の static gate（build、typecheck、lint、tests、security）を走らせる **verification-loop** とは別物である。それらの gate は「feature が動く」よりも狭い主張をチェックする。この skill は、より広い主張をチェックする仕組みそのものを構築する。
 
+## 0. Plan and reuse verification
+
+既存の verify skill か検証 script があれば新規生成せず、要求と変更差分に照らして不足分だけ更新する。一度きりの検証には skill を作らず、手順と結果を PR に残す。実装前の呼び出しでは検証条件を固定し、実装後に実行する。
+
+置き場所は `.claude/skills/verify-<app>/` である。権限や sandbox で書けないときは、リポジトリ直下の `verify/verify-<app>/` に同じ構成で置き、以下の手順の `.claude/skills/` をこの場所に読み替える。この場所の skill は自動では読み込まれないので、PR と報告に、置いた場所と `.claude/skills/` へ移す必要があることを書く。ここにも書けなければ、作れなかった理由を書き、一度きりの検証として扱う。
+
+IaC の surface は許可されたテスト環境の実リソース・API・利用者の操作である。plan は静的検証として扱い、実際の適用後の観測と区別する。Launch は承認済み環境の準備または既存環境の確認、Doctor は対象アカウント・リージョン・権限・revision の確認、Cleanup は自分が作成した許可済みの一時リソースだけを対象とする。共有リソースを削除しない。適用・破壊操作の承認をこの skill が代替してはならない。
+
+検証条件の見直し方、結果の状態、PR 本文に置く証跡の表は [verification evidence](../toshipon-mode/references/verification-evidence.md) に従う。
+
 ## 1. Interview the repo, not the user
 
 これらはコードベースから答え、観測できないことだけをユーザーに聞く。
