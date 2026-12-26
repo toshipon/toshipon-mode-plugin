@@ -67,6 +67,8 @@ def compare(context_map, baseline, current, accepted_gaps=None, today=None):
     revision = context_map.get("map_revision")
     if not text(revision) or any(s.get("map_revision") != revision for s in (baseline, current)):
         unknown.append("map_revision")
+    if context_map.get("status") != "approved":
+        unknown.append("map_status")
 
     def moved(keys):
         return sorted(k for k in keys if state(baseline, k) != state(current, k))

@@ -26,9 +26,10 @@ def snapshot(revision="m1", **sources):
     return {"map_revision": revision, "sources": sources}
 
 
-def context_map(revision="m1", **required):
+def context_map(revision="m1", status="approved", **required):
     return {
         "map_revision": revision,
+        "status": status,
         "sources": [{"id": k, "required": v} for k, v in required.items()],
     }
 
@@ -69,6 +70,18 @@ class TestCompare(unittest.TestCase):
         retaken = dict(self.old, map_revision="m2")
         self.assertEqual(compare(new_map, retaken, current)["status"], "UNCHANGED")
 
+    def test_unapproved_map_is_unknown(self):
+        for status in ("proposed", "Approved", "", None, True):
+            with self.subTest(status=status):
+                report = compare(dict(self.map, status=status), self.old, self.old)
+                self.assertEqual((report["status"], report["unknown"]), ("UNKNOWN", ["map_status"]))
+        without_status = {k: v for k, v in self.map.items() if k != "status"}
+        self.assertEqual(compare(without_status, self.old, self.old)["unknown"], ["map_status"])
+
+    def test_unapproved_map_still_reports_what_changed(self):
+        report = compare(dict(self.map, status="proposed"), self.old, snapshot(adr=source("2")))
+        self.assertEqual((report["status"], report["changed"]), ("UNKNOWN", ["adr"]))
+
     def test_optional_change_is_reported_without_changing_the_status(self):
         optional = context_map(adr=True, note=False)
         old = snapshot(adr=source(), note=dict(source(), retrieved_at="a"))
@@ -89,8 +102,8 @@ class TestCompare(unittest.TestCase):
 
     def test_invalid_map_is_rejected(self):
         bad = [
-            {"map_revision": "m1", "sources": [{"id": "adr", "required": "false"}]},
-            {"map_revision": "m1", "sources": [{"id": "adr", "required": True}] * 2},
+            dict(self.map, sources=[{"id": "adr", "required": "false"}]),
+            dict(self.map, sources=[{"id": "adr", "required": True}] * 2),
             context_map(adr=False),
         ]
         for invalid in bad:
@@ -191,6 +204,14 @@ class TestFiles(unittest.TestCase):
         gap_path = self.write("gaps.json", gap)
         self.assertEqual(run(paths[0], paths[1], paths[1])[0], 2)
         self.assertEqual(run(paths[0], paths[1], paths[1], "--accepted-gaps", gap_path)[0], 0)
+
+    def test_unapproved_map_file_exits_with_unknown(self):
+        proposed = json.loads((EXAMPLES / "context-map.json").read_text(encoding="utf-8"))
+        proposed["status"] = "proposed"
+        base = EXAMPLES / "baseline.json"
+        accepted = ("--accepted-gaps", EXAMPLES / "accepted-gaps.json")
+        code, report = run(self.write("map.json", proposed), base, base, *accepted)
+        self.assertEqual((code, report["unknown"]), (2, ["map_status"]))
 
     def test_broken_file_is_unknown_and_named(self):
         good = EXAMPLES / "context-map.json"
