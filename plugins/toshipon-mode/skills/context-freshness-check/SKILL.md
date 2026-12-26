@@ -34,6 +34,7 @@ description: 作業開始時の snapshot と今の資料を比べ、作業が依
 
 ## 受け入れた欠落
 - 効くのは、baseline の時点で読めず、人が理由と期限を付けて受け入れた必須 source だけである。baseline で読めて今読めないものと、期限（`expires_on` の当日まで有効）が切れたものは UNKNOWN になる。
+- 受け入れは、script に `--accepted-gaps` でファイルを渡したときだけ効く。渡さなければ、受け入れ済みでも UNKNOWN になる。ファイルの形は collect-context の「accepted-gaps.json の形」に従う。渡し方の例は `examples/` にある。`baseline.json` どうしを比べると、`accepted-gaps.json` を渡せば UNCHANGED、渡さなければ UNKNOWN（`minutes`）になる。
 - agent が自分で受け入れたり、期限を延ばしたりしない。
 
 CI で強制する場合は head と証跡の一致、必須 source coverage、期限、失敗時停止を検査する別実装を提案する。自然言語の判定だけを強制ゲートと呼ばない。SRE harness と project-context-explorer が無くても動く。
