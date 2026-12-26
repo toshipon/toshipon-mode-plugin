@@ -109,7 +109,7 @@ wrapper subagent は存在しない。Agent tool で委譲し、`references/comm
 
 ## Playbooks
 
-todolist に最初に置くのは、マッチした playbook の各ステップを逐語コピーしたものであり、タスク固有の todo やタスクについての推論より前に置く。ステップを書き換えたり、統合したり、要約したりしない。よくある失敗は、playbook を読んでから、その名前付きステップ（design fan-out、throughput checkpoint）を落とした独自プランを書いてしまうことである。やらないと選んだステップは、1 行の `skip: <reason>` を付けてリストに残す。黙ってスキップすることは許されない。下の一覧からタスクに合う playbook を選び、その全ステップを `playbooks/<title>.md` で開く。`<title>` はエントリ名を kebab case にしたもので、ハイフンは残し、その他の記号は落とす。エントリが File を名指ししている場合はそちらを開く。
+todolist には、principle の本文を読む項目のすぐ後に、マッチした playbook の各ステップを逐語コピーして置く。タスク固有の todo やタスクについての推論より前に置く。ステップを書き換えたり、統合したり、要約したりしない。よくある失敗は、playbook を読んでから、その名前付きステップ（design fan-out、throughput checkpoint）を落とした独自プランを書いてしまうことである。やらないと選んだステップは、1 行の `skip: <reason>` を付けてリストに残す。黙ってスキップすることは許されない。下の一覧からタスクに合う playbook を選び、その全ステップを `playbooks/<title>.md` で開く。`<title>` はエントリ名を kebab case にしたもので、ハイフンは残し、その他の記号は落とす。エントリが File を名指ししている場合はそちらを開く。
 
 バンドルされた playbook がどれも合わない場合は、開始前に独自の playbook を設計し、他の playbook と同じように自分をそれに従わせる。名前付きステップ、design gate、証拠を示す verification gate、reply contract を与え、それらのステップを他の playbook と同様に todolist へ逐語コピーする。
 
@@ -124,7 +124,7 @@ todolist に最初に置くのは、マッチした playbook の各ステップ�
 - **Eval.** skill・プロンプト・agent への指示の変更が効くかを、盲検の対照実験で確かめる（「この skill は効いているか」「どちらのプロンプトがよいか」）。
 - **Autonomous run.** 止まらずに完了まで駆動する長時間タスク（「run until done」「/loop until X」）。
 - **Session pickup.** resume note、トランスクリプト、push されたブランチから、以前の agent の進行中の作業を再開または引き継ぐ。
-- **Pause safely.** 明示的な一時停止、オフラインになる、セッション再起動、context compaction が迫っている場合に、進行中の作業を再開可能なようにきれいに中断する。Session pickup の対になるもの。
+- **Pause safely.** 明示的な一時停止、オフラインになる、セッション再起動の場合に、進行中の作業を再開可能なようにきれいに中断する。Session pickup の対になるもの。
 - **Multi-phase or multi-PR plan.** 複数フェーズや積み重ねた PR にまたがる作業。プランそのものが成果物。File: `playbooks/multi-phase-plan.md`。
 - **Doc discovery.** 要求定義や設計書を書く前に、Confluence、Slack、規制文書、既存システムから前提を集め、`facts.md` と初回の質問票に落とす。成果物は台帳であってドキュメントではない。
 - **Doc question loop.** 質問票の未決を分類し、owner ごとにまとめて聞き、回答を台帳に戻し、来ないものは仮置きして進める。`/loop` と Session pickup で日をまたいで回す。
