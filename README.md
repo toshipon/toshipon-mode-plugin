@@ -51,8 +51,10 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Skills
 
-- `create-context-skill`, `collect-context`, `context-freshness-check`, `maintain-context-map`: 正本マップの生成、前提の保存、鮮度検査、維持。既存 MCP / CLI だけで動作する。SRE harness は不要。
-
+- `create-context-skill`: 決定・要求・設計の正本がどこにあるかの一覧（正本マップ）と、プロジェクト固有の収集 skill を提案し、人の承認後に保存します。`/toshipon-mode:create-context-skill <プロジェクトか作業の ID>` で起動します。
+- `collect-context`: 正本マップの資料を読み、作業が依存する決定と出典の revision を snapshot に保存します。`/toshipon-mode:collect-context <作業の ID>` で起動します。
+- `context-freshness-check`: 開始時の snapshot と今の資料を比べ、前提が変わっていないかを確かめて、進めるか止めるかを記録します。revision の比較は同梱の script が行い、影響は agent が判断します。`/toshipon-mode:context-freshness-check <作業の ID>` で起動します。
+- `maintain-context-map`: 正本マップの参照切れや新しい正本を調べ、改訂案を別ファイルに作って、人の承認後に差し替えます。`/toshipon-mode:maintain-context-map <プロジェクト>` で起動します。
 - `socratic-pr-review`: PR の目的・設計意図・動作・障害時の挙動を一問ずつ対話して理解する読み取り専用 skill。3 か月後に壊れたと仮定して原因を考える問いも出します。`/toshipon-mode:socratic-pr-review [PR 番号 | URL] [--depth quick|deep]` で起動します。理解確認は技術レビューや承認の代わりではありません。
 
 - `explain-back`: 機能・ファイル・PR を利用者が自分の言葉で説明し、AI が聞き手として、コードとテストに照らした抜けと誤りを `file:line` つきで返します。PR がなくても使えます。読み取り専用です。`/toshipon-mode:explain-back <機能名 | ファイル | PR>` で起動します。
@@ -141,7 +143,7 @@ APM でインストールした場合は、公開されている取得元があ�
 
 ## 注意: skill の二重ロードについて
 
-このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`socratic-pr-review`、`explain-back`、`predict-then-run`、`understand-pr`、`project-context-explorer`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
+このプラグインが収録している skill と同名の skill が、すでに `~/.claude/skills/` 配下にインストールされているマシンでは、両方が二重にロードされます。該当する skill 名（`autonomous-improvement`、`harness-evolution`、`insight-discovery`、`review-context-recovery`、`socratic-pr-review`、`explain-back`、`predict-then-run`、`understand-pr`、`project-context-explorer`、`create-context-skill`、`collect-context`、`context-freshness-check`、`maintain-context-map`、`nfr-design`、`toshipon-mode`、`how`、`why`、`unslop`、`technical-writing`、`show-me-your-work`、`arena`、`interrogate`、`blast-radius`、`web-perf`、`tdd`、`commit-rules`、`quality`、`strategic-compact`、`verification-loop`、`create-verification-skill`、`create-formal-verification-skill`、`maintain-formal-verification-skill`、`e2e-replay`、`typescript-best-practices`、`japanese-writing`、`japanese-tech-writing`）が個人設定側にもある場合は、どちらか片方を削除してください。agent も同じで、`~/.claude/agents/` に `planner`、`code-reviewer`、`security-reviewer`、`build-error-resolver`、`refactor-cleaner` がある場合は、この plugin の `toshipon-mode:` 付きの agent と両方が一覧に出ます。
 
 ## 成果物と Harness の継続改善
 
@@ -166,6 +168,8 @@ AI のセッションを切り替えたとき、PR のレビューに戻った�
 `/toshipon-mode:understand-pr [PR 番号]` は、レビューの前に PR 全体を理解するためのものです。agent が書いた分析を、script が全変更ファイルの網羅と引用の実在で照合してから、外部通信をしない 1 枚の HTML に描きます。最初の画面の概要は、リポジトリを知らない人に向けて「何の話か・何が困っていたか・どう変わるか」の順に書き、続けて構成図の Before/After、主要リスクと判断すべきこと、未解決事項を並べます。ここまでが 1 枚で読め、根拠・全変更ファイル・テスト証拠などは同じページの下で必要なときに開きます。障害シナリオによる影響範囲の強調、PR 記載のテストと独立検証の区別、Author 向けのクイズを持ちます。
 
 `/toshipon-mode:project-context-explorer` は、entity の id・種類・1 行の説明・設定の path・出典の locator・revision・hash・関係だけを索引にします。問いが来たら関係を上限付きでたどり、取得手順を返します。理由を書いた出典が無い設定値、食い違う決定、索引を作ったあとに変わった参照は、埋めずに欠落として出します。Overview、Deep Dive、Learning の 3 つの mode があり、新しいセッションに貼る context packet と、通信をしない 1 ファイルの HTML explorer を作れます。sre-harness の Decision / Requirement Registry があれば、決定と要求はそこから取り込みます。
+
+理解し直すためでなく、作業の前提を固定して後で変わっていないかを確かめるときは、`create-context-skill`、`collect-context`、`context-freshness-check`、`maintain-context-map` を使います。
 
 索引と記録は repository の外（既定 `~/.local/state/ai-harness/`）に置きます。Python 3.10 以上と git があれば動き、追加の package は要りません。合成データで試す手順、測定の結果と測っていないもの、制約は [review-context-recovery README](plugins/toshipon-mode/skills/review-context-recovery/README.md) と [project-context-explorer README](plugins/toshipon-mode/skills/project-context-explorer/README.md) にあります。
 
