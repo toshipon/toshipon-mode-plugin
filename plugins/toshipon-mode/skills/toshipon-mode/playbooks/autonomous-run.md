@@ -11,6 +11,6 @@
 6. **show-me-your-work** skill で毎イテレーション checkpoint する。何が変わったか、述語が動いたかどうかの行を記録する。記録のない run は監査も再開もできない。
 7. 述語が満たされたら止まる。停滞は停止ではない。止まらずアプローチを転換して押し進める。行き詰まったらスピンするのではなく、本物の dead end として表に出す。勝利を宣言するために述語を緩めることは決してしない。
 
-イテレーションの間、main thread は薄く保つ。大量の出力は subagent に流し、要約だけを保持する（[guard-the-context-window](../references/principles/guard-the-context-window.md)）。context が compact されそうなときは、先に **Pause safely** を実行し、run が要約を生き延びるようにする。
+イテレーションの間、main thread は薄く保つ。大量の出力は subagent に流し、要約だけを保持する（[guard-the-context-window](../references/principles/guard-the-context-window.md)）。context は自動で要約されるので、残量を理由に止めない。要約の後も続けられるよう、終了条件、今の状態、次の一手を手順 6 の記録に残しておく。
 
 **Reply:** 終了条件、実行したイテレーション数、何が着地したか、何が破棄されたか、`./handoff/` に残した gated スクリプトの一覧、述語の最終状態。離席から戻った operator が追いつけるよう、`/toshipon-mode:ketchup` の書き方で、前回の operator のメッセージ以降に何が変わったかを平易な言葉で伝える。並行して動く operator がこの run の状況を把握できるよう、`CLAUDE.md` に従った session-status block を含める。

@@ -26,8 +26,8 @@ Claude API のパラメータ（effort、thinking、sampling）を扱うコー�
 ## Context Window Management
 
 harness が自動で compaction するため、context の残量を理由に作業を止めない。
-大規模リファクタリングや複数ファイルの機能実装では、フェーズの区切り（調査→実装、機能完了）で
-`/compact` を検討する。
+大規模リファクタリングや複数ファイルの機能実装では、フェーズの区切り（調査→実装、機能完了）で、
+`strategic-compact` skill に従って `/compact` をユーザーに提案する（実行できるのはユーザーだけである）。
 
 ## Build Troubleshooting
 
