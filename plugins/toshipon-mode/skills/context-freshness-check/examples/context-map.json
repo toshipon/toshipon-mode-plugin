@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "project_id": "sample",
+  "map_revision": "m1",
+  "status": "approved",
+  "sources": [
+    {
+      "id": "adr",
+      "kind": "git",
+      "locator": "docs/adr.md",
+      "scope": "認証方式の決定",
+      "authority": "設計の決定",
+      "approval_rule": "既定ブランチへのマージ",
+      "revision_method": "git rev-parse main:docs/adr.md",
+      "required": true,
+      "owner": "design"
+    },
+    {
+      "id": "minutes",
+      "kind": "document",
+      "locator": "minutes/weekly",
+      "scope": "認証方式の議論",
+      "authority": "経緯の参考",
+      "approval_rule": "なし",
+      "revision_method": "文書の版番号",
+      "required": true,
+      "owner": "design"
+    }
+  ]
+}
