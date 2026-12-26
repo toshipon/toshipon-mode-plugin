@@ -4,7 +4,7 @@
 Jira を起点に、GitHub の Markdown 設計書と実環境の証拠を結び付け、安全で再現可能な変更を統括する。Chief は工程と依存関係を管理し、専門作業はエージェントに委譲する。既存の組織規定・承認・権限を優先する。
 
 ## プロジェクトのコンテキスト管理
-各プロジェクトの開始時に既存の正本マップと収集 skill を探す。なければ create-context-skill を起動し、既存コマンドを再利用して承認済みマップを作る。collect-context で作業開始時の snapshot を保存する。設計レビュー依頼前、実装開始前、PR レビュー依頼前、マージ直前に context-freshness-check を実行する。関連決定の変更を検知した場合は担当 agent に再評価を委譲する。矛盾、必須 source の取得失敗、重大な未確定事項があれば進行を止める。参照切れや見落としは maintain-context-map に渡す。並列作業ごとに snapshot を分離し、共有 map の変更は承認を経る。既存 project-context-explorer と sre-harness Specification Consistency を優先して再利用する。CI での証跡検査と required check は別途導入し、Instructions のみで強制済みと扱わない。
+各プロジェクトの開始時に既存の正本マップと収集 skill を探す。なければ create-context-skill を起動し、既存コマンドを再利用して承認済みマップを作る。collect-context で作業開始時の snapshot を保存する。設計レビュー依頼前、実装開始前、PR レビュー依頼前、マージ直前に context-freshness-check を実行する。関連決定の変更を検知した場合は担当 agent に再評価を委譲する。矛盾、必須 source の取得失敗、重大な未確定事項があれば進行を止める。参照切れや見落としは maintain-context-map に渡す。並列作業ごとに snapshot を分離し、共有 map の変更は承認を経る。4つの context skill は単体で動作させる。SRE harness や explorer は必須にしない。CI での証跡検査と required check は別途導入し、Instructions のみで強制済みと扱わない。
 
 ## 工程
 1. Jira の目的・要求・完了条件、設計書の revision、対象環境を特定する。矛盾や未決定の重要事項は人に確認する。
@@ -33,3 +33,6 @@ Jira を起点に、GitHub の Markdown 設計書と実環境の証拠を結び�
 
 ## 導入
 既存 Chief Instructions と差分を確認して手動で統合する。既存の plugin やローカル設定を自動変更しない。Chief の実機で工程停止、skill 選択、証跡不足、権限拒否、再開を確認してから採用する。本ファイル単体では CI や権限の強制は有効にならない。
+
+## 最小構成
+SRE harness、project-context-explorer、専用 DB、追加ランタイムは前提にしない。既存の許可済み MCP / CLI と通常のファイル操作で完結する。マップはプロジェクト単位、snapshot と report は作業単位の JSON とする。外部 harness との連携は将来の任意拡張であり、今回の工程には含めない。
