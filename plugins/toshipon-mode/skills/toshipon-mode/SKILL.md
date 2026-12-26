@@ -36,7 +36,7 @@ description: 非自明なタスクの標準エントリポイント。playbook �
 - 変更の影響範囲の評価 → **blast-radius** skill。
 - UI / CLI / service の出荷 → driver skill。ブラウザと web UI は `claude-in-chrome` か `superset:browser` を使う。CLI・server・desktop app は組み込みの `run` skill を使う。iOS simulator の UI は `e2e-replay` を使う。生成済みの `verify-<app>` skill を持つリポジトリはまずそれを使う。無いときに **create-verification-skill** で作るかは、次の項目で決める。バグ修正の場合は、まず同じ surface で自分自身で再現する。ユーザーに渡すのは、Bug fix step 1 の限定的な例外の下でのみとする。
 - 実行時の挙動を変える変更（IaC を含む）→ 実装前に、確かめる要求と期待値を決め、検証の手段を次の順で選ぶ。
-  1. 既存の `verify-<app>` skill か、アプリを動かす検証 script がある → それを使い、足りない分だけ足す。skill の一覧に出なくても repo にあることがあるので、`git ls-files | grep -iE 'verify|e2e|smoke'` などで、`.claude/skills`、`.cursor/skills`、`verify/`、`scripts/` も含めて探す。
+  1. 既存の `verify-<app>` skill か、アプリを動かす検証 script がある → それを使い、足りない分だけ足す。skill の一覧に出なくても repo にあることがあるので、`git ls-files | grep -iE 'verify|e2e|smoke'` などで、`.claude/skills`、`.cursor/skills`、`verify/`、`scripts/` も含めて探す。見つけたのに使えなかったときは、その名前と理由を PR 本文の検証の節に書く。
   2. 無く、同じ検証を繰り返す見込みがある → **create-verification-skill** を起動し、実装前に作る。見込みは、依頼・issue・計画に同じ箇所の変更が続くと書かれているか、履歴で同じ手動の検証が繰り返されているかで判断する。分からなければ次に進む。
   3. 一度きり → skill は作らず、手順と結果を PR に残す。
 
