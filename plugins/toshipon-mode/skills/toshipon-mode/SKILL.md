@@ -35,6 +35,7 @@ description: 非自明なタスクの標準エントリポイント。playbook �
 - commit 前 → diff の prose とコメントに **unslop** をかけ、次に `/verification-loop`。
 - 変更の影響範囲の評価 → **blast-radius** skill。
 - UI / CLI / service の出荷 → driver skill。ブラウザと web UI は `claude-in-chrome` か `superset:browser` を使う。CLI・server・desktop app は組み込みの `run` skill を使う。iOS simulator の UI は `e2e-replay` を使う。生成済みの `verify-<app>` skill を持つリポジトリはまずそれを使い、リポジトリに自身を動かす scripted な方法がない場合は **create-verification-skill** で生成する。バグ修正の場合は、まず同じ surface で自分自身で再現する。ユーザーに渡すのは、Bug fix step 1 の限定的な例外の下でのみとする。
+- 実行時の挙動を変える変更（IaC を含む）→ 実装前に **create-verification-skill** を起動し、既存の verify skill を再利用・更新するか、新規生成する。設計・要求から検証条件を先に固定し、実装後に実環境の許可されたテスト対象で実行する。PR 作成・更新時は検証結果を既存の GitHub Artifact に掲載する。詳細は [verification evidence](references/verification-evidence.md) に従う。文言のみの変更など対象外の場合は理由を記録する。
 - ベンチマークを走らせる、自分で perf を測る、測った speedup や regression を報告する → その数値を報告したり行動に移したりする前に [`references/benchmark-checklist.md`](references/benchmark-checklist.md) を通し、[explain-the-number](references/principles/explain-the-number.md) を適用する。
 - あらゆる PR ステータス要求（「PR X を確認して」「green にして」「レビューコメントに対応して」）→ 独自の polling loop ではなく `/pr-feedback` と `/check-github-ci` を使う。PR を開いただけでは発動しない。
 - 自動 PR レビュー bot や agentic security review がコメントした → 懐疑的な姿勢を取る。それらは本物のバグも拾うが、非問題や nitpick も報告するので、それぞれを内容で評価し、ノイズはコードを書き換えるのではなく具体的な理由で却下する。fix / dismiss / ask の triage は [`references/review-bot-triage.md`](references/review-bot-triage.md) に従う。
