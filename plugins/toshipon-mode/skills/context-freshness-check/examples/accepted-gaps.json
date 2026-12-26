@@ -1,0 +1,10 @@
+{
+  "gaps": [
+    {
+      "id": "minutes",
+      "reason": "閲覧権限の申請中。決定は adr に書かれている",
+      "accepted_by": "design-owner",
+      "expires_on": "2099-12-31"
+    }
+  ]
+}
