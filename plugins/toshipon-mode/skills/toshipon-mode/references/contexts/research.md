@@ -16,11 +16,5 @@ Focus: Understanding before acting
 4. Verify with evidence
 5. Summarize findings
 
-## Tools to favor
-- Read for understanding code
-- Grep, Glob for finding patterns
-- WebSearch, WebFetch for external docs
-- Agent (Explore) for broad codebase searches
-
 ## Output
 Findings first, recommendations second

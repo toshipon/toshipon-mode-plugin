@@ -38,9 +38,8 @@ Git history is the record of what was deleted. Explain each deletion in its comm
 - Test coverage check
 
 ### 3. Safe Removal Process
-- Remove one category at a time
-- Test after each batch
-- Commit per logical group
+- Remove one logical group at a time (code that only makes sense to delete together)
+- After each group, go through the "After each group" checklist below and commit before starting the next
 
 ### 4. Duplicate Consolidation
 - Find duplicates via grep/analysis
@@ -58,7 +57,7 @@ Before removing:
 - [ ] Check public API
 - [ ] Run tests
 
-After each removal:
+After each group:
 - [ ] Build succeeds
 - [ ] Tests pass
 - [ ] No console errors

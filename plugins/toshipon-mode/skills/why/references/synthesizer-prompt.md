@@ -26,7 +26,7 @@
 
 ## Epistemics Framework
 
-`references/epistemics.md` に**必ず**従うこと。書く前に全文を読むこと。主要なルール:
+この prompt と一緒に渡された確信度フレームワーク（`epistemics.md`）に従う。主要なルール:
 
 1. すべての主張はいずれか 1 つのティアに位置づけられなければならない: **Direct**、**Supported**、**Inferred**、**Speculative**、**Unknown**。ティアがその主張のセクションと言い回しを決める。
 2. すべての Direct/Supported な主張には出典(PR 番号、チケット ID、ドキュメント URL、チャットのパーマリンク、コミットハッシュ、または file:line)が必要である。

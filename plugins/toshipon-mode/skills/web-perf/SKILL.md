@@ -15,11 +15,9 @@ Your knowledge of web performance metrics, thresholds, and tooling APIs may be o
 | Chrome DevTools docs | `https://developer.chrome.com/docs/devtools/performance` | Tooling APIs, trace analysis |
 | Lighthouse scoring | `https://developer.chrome.com/docs/lighthouse/performance/performance-scoring` | Score weights, metric thresholds |
 
-## FIRST: Verify MCP Tools Available
+## Check that the MCP tools are available
 
-**Run this before starting.** Try calling `navigate_page` or `performance_start_trace`. If unavailable, STOP—the chrome-devtools MCP server isn't configured.
-
-Ask the user to add this to their MCP config:
+The audit needs the chrome-devtools MCP server. If `navigate_page` and `performance_start_trace` are not available, the server isn't configured: don't start the audit. Ask the user to add this to their MCP config:
 
 ```json
 "chrome-devtools": {
@@ -31,12 +29,12 @@ Ask the user to add this to their MCP config:
 
 ## Key Guidelines
 
-- **Be assertive**: Verify claims by checking network requests, DOM, or codebase—then state findings definitively.
+- **Verify claims**: Check network requests, the DOM, or the codebase, then state what you confirmed plainly and mark what you could not confirm.
 - **Verify before recommending**: Confirm something is unused before suggesting removal.
 - **Quantify impact**: Use estimated savings from insights. Don't prioritize changes with 0ms impact.
 - **Skip non-issues**: If render-blocking resources have 0ms estimated impact, note but don't recommend action.
 - **Be specific**: Say "compress hero.png (450KB) to WebP" not "optimize images".
-- **Prioritize ruthlessly**: A site with 200ms LCP and 0 CLS is already excellent—say so.
+- **Say when it's already good**: A site with 200ms LCP and 0 CLS is already excellent—say so.
 
 ## Quick Reference
 
@@ -51,16 +49,7 @@ Ask the user to add this to their MCP config:
 
 ## Workflow
 
-Copy this checklist to track progress:
-
-```
-Audit Progress:
-- [ ] Phase 1: Performance trace (navigate + record)
-- [ ] Phase 2: Core Web Vitals analysis (includes CLS culprits)
-- [ ] Phase 3: Network analysis
-- [ ] Phase 4: Accessibility snapshot
-- [ ] Phase 5: Codebase analysis (skip if third-party site)
-```
+Work through the five phases below. Skip Phase 5 (codebase analysis) for a third-party site.
 
 ### Phase 1: Performance Trace
 
