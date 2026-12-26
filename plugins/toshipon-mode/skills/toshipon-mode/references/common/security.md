@@ -1,8 +1,8 @@
 # Security Guidelines
 
-## Mandatory Security Checks
+## Security Checks
 
-Before ANY commit:
+Before every commit:
 - [ ] No hardcoded secrets (API keys, passwords, tokens)
 - [ ] All user inputs validated
 - [ ] SQL injection prevention (parameterized queries)
@@ -14,16 +14,15 @@ Before ANY commit:
 
 ## Secret Management
 
-- NEVER hardcode secrets in source code
-- ALWAYS use environment variables or a secret manager
+- Do not hardcode secrets in source code; use environment variables or a secret manager
 - Validate that required secrets are present at startup
 - Rotate any secrets that may have been exposed
 
 ## Security Response Protocol
 
-If security issue found:
-1. STOP immediately
+If you find a security issue:
+1. Stop the current work
 2. Use **security-reviewer** agent
-3. Fix CRITICAL issues before continuing
+3. Fix critical issues before continuing
 4. Rotate any exposed secrets
 5. Review entire codebase for similar issues
