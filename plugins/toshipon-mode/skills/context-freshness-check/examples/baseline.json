@@ -4,6 +4,7 @@
   "sources": {
     "adr": {
       "ok": true,
+      "read_from": "origin",
       "revision": "3b18e512dba79e4c8300dd08aeb37f8e728b8dad",
       "locator": "docs/adr.md",
       "retrieved_at": "2026-01-05T10:00:00+09:00"

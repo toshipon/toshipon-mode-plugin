@@ -15,10 +15,14 @@ def text(value):
 
 
 def state(snapshot, key):
-    """Return (readable, revision). An unreadable source has no usable revision."""
+    """Return (confirmed, revision). Only a revision read from the origin is confirmed.
+
+    A copy that was not checked against its origin may be old, so it is not confirmed.
+    An entry that does not say where it was read counts as such a copy.
+    """
     entry = snapshot.get("sources", {}).get(key)
     if isinstance(entry, dict) and entry.get("ok") is True and text(entry.get("revision")):
-        return True, entry["revision"]
+        return entry.get("read_from") == "origin", entry["revision"]
     return False, None
 
 
@@ -60,6 +64,8 @@ def compare(context_map, baseline, current, accepted_gaps=None, today=None):
             unknown.append(key)
         elif new_ok:
             newly_readable.append(key)
+        elif old and new and old != new:
+            changed.append(key)
         else:
             accepted.append(key)
     if not any(state(baseline, k)[0] and state(current, k)[0] for k in required):
@@ -75,6 +81,12 @@ def compare(context_map, baseline, current, accepted_gaps=None, today=None):
 
     # A new source counts even when it could not be read, so that it is not lost silently.
     before, after = set(baseline.get("sources", {})), set(current.get("sources", {}))
+    copies = {
+        k
+        for s in (baseline, current)
+        for k in s.get("sources", {})
+        if state(s, k)[1] and not state(s, k)[0]
+    }
     unmapped = sorted(((before ^ after) | set(moved(before & after))) - set(ids))
     if unknown:
         status = "UNKNOWN"
@@ -91,6 +103,7 @@ def compare(context_map, baseline, current, accepted_gaps=None, today=None):
         "unknown": unknown,
         "expired_gaps": expired,
         "accepted_gaps": accepted,
+        "unconfirmed_copies": sorted(copies),
     }
 
 

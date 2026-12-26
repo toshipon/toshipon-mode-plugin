@@ -18,8 +18,8 @@ from freshness import compare  # noqa: E402
 TODAY = date(2026, 1, 10)
 
 
-def source(revision="1", ok=True):
-    return {"ok": ok, "revision": revision}
+def source(revision="1", ok=True, read_from="origin"):
+    return {"ok": ok, "revision": revision, "read_from": read_from}
 
 
 def snapshot(revision="m1", **sources):
@@ -109,6 +109,57 @@ class TestCompare(unittest.TestCase):
         for invalid in bad:
             with self.subTest(map=invalid), self.assertRaises(ValueError):
                 compare(invalid, self.old, self.old)
+
+
+class TestUnconfirmedCopies(unittest.TestCase):
+    """A local copy that was not checked against its origin may be old."""
+
+    def setUp(self):
+        self.map = context_map(adr=True, spec=True)
+        self.fresh = snapshot(adr=source(), spec=source())
+        self.copied = snapshot(adr=source(), spec=source(read_from="copy"))
+
+    def test_old_copy_does_not_pass_as_a_readable_source(self):
+        pairs = [
+            (self.fresh, self.copied),
+            (self.copied, self.fresh),
+            (self.copied, self.copied),
+        ]
+        for baseline, current in pairs:
+            with self.subTest(baseline=baseline, current=current):
+                report = compare(self.map, baseline, current)
+                self.assertEqual((report["status"], report["unknown"]), ("UNKNOWN", ["spec"]))
+                self.assertEqual(report["unconfirmed_copies"], ["spec"])
+
+    def test_source_that_does_not_say_where_it_was_read_is_not_trusted(self):
+        for read_from in (None, "", "local", True):
+            with self.subTest(read_from=read_from):
+                current = snapshot(adr=source(), spec=source(read_from=read_from))
+                self.assertEqual(compare(self.map, self.fresh, current)["unknown"], ["spec"])
+        silent = snapshot(adr=source(), spec={"ok": True, "revision": "1"})
+        self.assertEqual(compare(self.map, self.fresh, silent)["unknown"], ["spec"])
+
+    def test_person_can_accept_a_copy_until_the_origin_is_read(self):
+        accepted = gaps("spec")
+        report = compare(self.map, self.copied, self.copied, accepted, today=TODAY)
+        self.assertEqual((report["status"], report["accepted_gaps"]), ("UNCHANGED", ["spec"]))
+        report = compare(self.map, self.copied, self.fresh, accepted, today=TODAY)
+        self.assertEqual((report["status"], report["newly_readable"]), ("CHANGED", ["spec"]))
+
+    def test_changed_accepted_copy_needs_evaluation(self):
+        newer = snapshot(adr=source(), spec=source("2", read_from="copy"))
+        report = compare(self.map, self.copied, newer, gaps("spec"), today=TODAY)
+        self.assertEqual((report["status"], report["changed"]), ("CHANGED", ["spec"]))
+
+    def test_optional_and_unmapped_copies_are_reported(self):
+        optional = context_map(adr=True, spec=False)
+        report = compare(optional, self.fresh, self.copied)
+        self.assertEqual((report["status"], report["optional_changed"]), ("UNCHANGED", ["spec"]))
+        self.assertEqual(report["unconfirmed_copies"], ["spec"])
+        newer = snapshot(adr=source(), spec=source("2", read_from="copy"))
+        self.assertEqual(compare(optional, self.copied, newer)["optional_changed"], ["spec"])
+        report = compare(context_map(adr=True), self.copied, newer)
+        self.assertEqual((report["status"], report["unmapped"]), ("CHANGED", ["spec"]))
 
 
 class TestAcceptedGaps(unittest.TestCase):
