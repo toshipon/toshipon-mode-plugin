@@ -1,17 +1,36 @@
 ---
 name: context-freshness-check
-description: 設計・実装・レビュー前に採用済み前提と最新の情報を比較し、古い決定への依存を検出する。
+description: 作業開始時の snapshot と今の資料を比べ、作業が依存する決定が変わっていないかを確かめて、進めるか止めるかを freshness-report.json に残す。Use before a design review, implementation, PR review or merge when the work has a snapshot from collect-context. snapshot が無い軽い変更には使わない。
 ---
 
 # context-freshness-check
 
-設計・実装・レビュー前に採用済み前提と最新の情報を比較し、古い決定への依存を検出する。
 ## 手順
-1. 作業開始時の snapshot と対象成果物 revision を指定。なければ collect-context を実行し、既存成果物との整合を全件確認する（過去の前提を推測しない）。
-2. map の全必須 source の現在 revision を確認。差分取得が保証される場合だけ cursor を使用し、削除・編集・ページ欠落・map 変更時は再取得する。open PR と default branch の head を含む。
-3. collect-context で新 snapshot を保存し、決定 ID・status・根拠 revision の差分、追加・削除・置換・矛盾を列挙。差分はこの skill 内で評価する。
-4. 各変更と設計・コード・検証の依存を評価。影響なしにも根拠を付ける。重大な矛盾、未確認 source、判定不能、古い依存は BLOCKED。影響ありは再設計・再検証し再実行する。合格は確認時点の範囲に限る。
-5. freshness-report.json に baseline/current snapshot ID、map revision、対象 head、確認時刻、source coverage、差分、影響、status を保存。レビュー依頼・マージ直前に再確認する。CI で強制する場合は head と証跡の一致、必須 source coverage、期限、失敗時停止を検査する別実装を提案する。自然言語の判定だけを強制ゲートと呼ばない。
+1. 比較元の snapshot（baseline）と対象成果物の revision を指定。なければ collect-context を実行し、既存成果物との整合を全件確認する（過去の前提を推測しない）。
+2. baseline と同じ map revision で、map の全 source の現在 revision を collect-context で取り、新しい snapshot（current）に保存する。差分取得が保証される場合だけ cursor を使用し、削除・編集・ページ欠落時は再取得する。map が改訂済みなら、先に旧 map で比べてから maintain-context-map の手順 4 で baseline を取り直す。
+3. baseline の後に作られたか更新された関連チケット、PR、決定記録を、作業の ID と主題の語で検索する。作業の前提に関わるのに map に無いものは、新しい `id` で current の `sources` に足す。読めないものも `ok: false` で足す。検索した範囲と語も記録する。
+4. 次を実行し、出力を report に入れる。`accepted-gaps.json` が無ければ `--accepted-gaps` を省く。
 
-## 最小構成
-SRE harness、project-context-explorer、専用 DB、追加ランタイムは前提にしない。既存の許可済み MCP / CLI と通常のファイル操作で完結する。マップはプロジェクト単位、snapshot と report は作業単位の JSON とする。外部 harness との連携は将来の任意拡張であり、今回の工程には含めない。
+   ```bash
+   python3 "${CLAUDE_PLUGIN_ROOT}/skills/context-freshness-check/scripts/freshness.py" \
+     <context-map.json> <baseline の snapshot.json> <current の snapshot.json> --accepted-gaps <accepted-gaps.json>
+   ```
+
+   | 終了コード | status | 意味と次の行動 |
+   |---|---|---|
+   | 0 | UNCHANGED | 比べられた必須 source に変化がない。手順 5 で optional_changed だけ見る |
+   | 1 | CHANGED | `changed`（revision が変わった）、`newly_readable`（受け入れた欠落が読めるようになった）、`unmapped`（map に無い資料が増えたか変わった）を手順 5 で評価する |
+   | 2 | UNKNOWN | `unknown` の source を判定できない。`error` があれば入力の誤り。BLOCKED にする。`changed` などが入っていればそれも評価する |
+
+   script が比べるのは revision だけである。決定の中身と影響は手順 5 で判断する。
+5. 変わった source を読み、決定 ID・status・根拠 revision の差分、追加・削除・置換・矛盾を列挙する。設計・コード・検証への影響を評価し、影響なしにも根拠を付ける。`optional_changed` も同じように見る。
+6. 判定する。
+   - BLOCKED: UNKNOWN、前提に関わるのに読めない `unmapped`、重大な矛盾、古い決定に依存したままの成果物。影響があれば再設計・再検証し、もう一度実行する。
+   - PASS: UNCHANGED か、変化をすべて評価して対応が済んだとき。確認した時点と範囲に限る。`accepted_gaps` に残る source は確認していないので、report と報告に必ず書く。
+7. `freshness-report.json` に baseline/current の snapshot ID、map revision、対象 head、確認時刻、source coverage、script の出力、差分、影響、受け入れた欠落、判定（PASS / BLOCKED）を保存。PASS になったら、次の確認では current を baseline にする。`unmapped` が残れば maintain-context-map に渡す。
+
+## 受け入れた欠落
+- 効くのは、baseline の時点で読めず、人が理由と期限を付けて受け入れた必須 source だけである。baseline で読めて今読めないものと、期限（`expires_on` の当日まで有効）が切れたものは UNKNOWN になる。
+- agent が自分で受け入れたり、期限を延ばしたりしない。
+
+CI で強制する場合は head と証跡の一致、必須 source coverage、期限、失敗時停止を検査する別実装を提案する。自然言語の判定だけを強制ゲートと呼ばない。SRE harness と project-context-explorer が無くても動く。
