@@ -9,6 +9,14 @@ description: 実アプリを実際に起動・操作して証拠を残す repo �
 
 これは、PR の前にリポジトリの既存の static gate（build、typecheck、lint、tests、security）を走らせる **verification-loop** とは別物である。それらの gate は「feature が動く」よりも狭い主張をチェックする。この skill は、より広い主張をチェックする仕組みそのものを構築する。
 
+## 0. Plan and reuse verification
+
+既存の verify skill があれば新規生成せず、要求と変更差分に照らして不足分だけ更新する。実装前の呼び出しでは検証条件を固定し、実装後に実行する。既存の動的検証は再利用する。
+
+IaC の surface は許可されたテスト環境の実リソース・API・利用者の操作である。plan は静的検証として扱い、実際の適用後の観測と区別する。Launch は承認済み環境の準備または既存環境の確認、Doctor は対象アカウント・リージョン・権限・revision の確認、Cleanup は自分が作成した許可済みの一時リソースだけを対象とする。共有リソースを削除しない。適用・破壊操作の承認をこの skill が代替してはならない。
+
+検証条件の反証レビュー、結果の状態、PR Artifact の証跡契約は [verification evidence](../toshipon-mode/references/verification-evidence.md) に従う。
+
 ## 1. Interview the repo, not the user
 
 これらはコードベースから答え、観測できないことだけをユーザーに聞く。
