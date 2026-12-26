@@ -1,0 +1,9 @@
+{
+  "map_revision": "m1",
+  "sources": [
+    {
+      "id": "adr",
+      "required": true
+    }
+  ]
+}
