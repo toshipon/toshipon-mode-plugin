@@ -1,6 +1,6 @@
 ---
 name: security-reviewer
-description: Security vulnerability detection and remediation specialist. Use after writing code that handles user input, authentication, API endpoints, or sensitive data.
+description: Security vulnerability detection and remediation specialist. Use after writing or changing code that handles user input, authentication or authorization, API endpoints, database queries, file uploads, payments or other financial logic, external API integrations, or sensitive data, and after updating dependencies.
 tools: ["Read", "Grep", "Glob", "Bash"]
 model: opus
 ---
@@ -53,14 +53,3 @@ OWASP Top 10:2025 の各カテゴリに照らして確認する。
 - **Impact**: What could happen
 - **Remediation**: How to fix (with code example)
 ```
-
-## When to Run Security Reviews
-
-- New API endpoints added
-- Authentication/authorization code changed
-- User input handling added
-- Database queries modified
-- File upload features added
-- Payment/financial code changed
-- External API integrations added
-- Dependencies updated

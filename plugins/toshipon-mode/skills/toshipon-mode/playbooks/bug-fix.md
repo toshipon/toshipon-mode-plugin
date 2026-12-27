@@ -11,6 +11,6 @@
 4. 同じ surface で検証する。元の repro が通るようになる。「不明瞭」や誤った surface は合格ではない。フラグを立てる。unit test はブランチの挙動を示すのであってバグの不在を示すのではない。これは [prove-it-works](../references/principles/prove-it-works.md) である。
 5. 失敗する repro が git の履歴で修正より先に来るように commit を分ける。diff がストーリーを語る。バグが安価な local test path を持つ場合の failing-test-first の cadence については、リポジトリの **tdd** skill（`${CLAUDE_PLUGIN_ROOT}/skills/tdd/SKILL.md`）を参照。テストが高価だったり integration 重かったり不明瞭だったりする場合はスキップする。
    これは [sequence-verifiable-units](../references/principles/sequence-verifiable-units.md) の典型例であり、失敗するテストを先に、その上に修正を乗せる。
-6. `/verification-loop` を実行し、`/pr-create` で PR を開く。
+6. `/toshipon-mode:verification-loop` を実行し、`/toshipon-mode:pr-create` で PR を開く。
 
 **Reply:** 何が壊れていたか、根本原因、修正内容、どう検証したか。決め手となる失敗と成功の出力を、主張とカウントに絞って引用する。

@@ -2,7 +2,8 @@
 
 ## Security Checks
 
-Before every commit:
+Before every commit, go through every item. If an item does not apply to the change, keep it in the results and write why it does not apply (for example, "Rate limiting: not applicable, the change adds no endpoint"). An item with neither a result nor a reason is unchecked. If you are not sure whether an item applies, check it.
+
 - [ ] No hardcoded secrets (API keys, passwords, tokens)
 - [ ] All user inputs validated
 - [ ] SQL injection prevention (parameterized queries)
