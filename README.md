@@ -45,7 +45,7 @@ apm install toshipon/toshipon-mode-plugin
 
 `apm.yml` は依存だけを宣言するファイルで、本体は `./plugins/toshipon-mode` への依存として解決されます。本体だけが必要な場合は `apm install toshipon/toshipon-mode-plugin/plugins/toshipon-mode` を使ってください。Claude Code の `/plugin` によるインストールは `apm.yml` を読まないため、上の手順には影響しません。
 
-APM は plugin を skill・command・agent に分解して配置するので、`${CLAUDE_PLUGIN_ROOT}` を前提にした参照（`/sync-main` が呼ぶ `scripts/sync-main-branch.sh` など）は動かない可能性があります。Claude Code で使う場合は `/plugin` でのインストールを推奨します。
+APM は plugin を skill・command・agent に分解して配置するので、`${CLAUDE_PLUGIN_ROOT}` を前提にした参照（`/toshipon-mode:sync-main` が呼ぶ `scripts/sync-main-branch.sh` など）は動かない可能性があります。Claude Code で使う場合は `/plugin` でのインストールを推奨します。
 
 ## 収録コンポーネント
 
@@ -91,17 +91,17 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Commands
 
-- `/pr-create`: 変更分析に基づく PR 作成を支援します。理由がどこにも残っていない判断は、PR を出す前に作者に最大 3 つ聞きます。
-- `/pr-feedback`: レビューコメントへの対応と根本原因分析を支援します。
-- `/check-github-ci`: GitHub Actions の CI 状況を監視します。
-- `/sync-main`: メインブランチの最新を現在のブランチに取り込みます。
-- `/correct`: agent が繰り返すミスを見つけ、リポジトリの構造を変えて起こせなくします。
-- `/no-prose`: agent 向けの文章を棚卸しし、強制できるルールをコード・型・lint・テストに置き換えます。残す文章は、盲検の ablation で価値を示したものだけにします。
-- `/reframe`: 作っているものを表す専門用語を教え、その言葉で説明を書き直します。
-- `/sharpen`: タスクを大きくせずに深くし、プロンプトを書き直して返します。
-- `/in-your-own-words`: ユーザーの目的と解こうとしている問題を、自分の言葉で言い直します。
-- `/ketchup`: 前回のメッセージ以降に何が変わったかを、平易な言葉と小さな図で伝えます。
-- `/loop-init`・`/loop-status`・`/loop-tick`: 仮説検証ループの雛形を置く、盤面を出す、1 tick を手で回すコマンドです。
+- `/toshipon-mode:pr-create`: 変更分析に基づく PR 作成を支援します。理由がどこにも残っていない判断は、PR を出す前に作者に最大 3 つ聞きます。
+- `/toshipon-mode:pr-feedback`: レビューコメントへの対応と根本原因分析を支援します。
+- `/toshipon-mode:check-github-ci`: GitHub Actions の CI 状況を監視します。
+- `/toshipon-mode:sync-main`: メインブランチの最新を現在のブランチに取り込みます。
+- `/toshipon-mode:correct`: agent が繰り返すミスを見つけ、リポジトリの構造を変えて起こせなくします。
+- `/toshipon-mode:no-prose`: agent 向けの文章を棚卸しし、強制できるルールをコード・型・lint・テストに置き換えます。残す文章は、盲検の ablation で価値を示したものだけにします。
+- `/toshipon-mode:reframe`: 作っているものを表す専門用語を教え、その言葉で説明を書き直します。
+- `/toshipon-mode:sharpen`: タスクを大きくせずに深くし、プロンプトを書き直して返します。
+- `/toshipon-mode:in-your-own-words`: ユーザーの目的と解こうとしている問題を、自分の言葉で言い直します。
+- `/toshipon-mode:ketchup`: 前回のメッセージ以降に何が変わったかを、平易な言葉と小さな図で伝えます。
+- `/toshipon-mode:loop-init`・`/toshipon-mode:loop-status`・`/toshipon-mode:loop-tick`: 仮説検証ループの雛形を置く、盤面を出す、1 tick を手で回すコマンドです。
 
 ### Agent
 
@@ -119,7 +119,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Scripts
 
-- `sync-main-branch.sh`: `/sync-main` コマンドが呼び出す、メインブランチ同期の実処理です。
+- `sync-main-branch.sh`: `/toshipon-mode:sync-main` コマンドが呼び出す、メインブランチ同期の実処理です。
 
 ### Hooks
 

@@ -21,7 +21,6 @@ Git history is the record of what was deleted. Explain each deletion in its comm
 ## Detection Tools
 
 - **knip** - Unused files, exports, dependencies, types
-- **depcheck** - Unused npm dependencies
 - **ts-prune** - Unused TypeScript exports
 - **eslint** - Unused disable-directives and variables
 

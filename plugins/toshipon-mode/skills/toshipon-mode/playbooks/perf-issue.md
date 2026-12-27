@@ -18,7 +18,7 @@
    [sequence-verifiable-units](../references/principles/sequence-verifiable-units.md) を適用し、次を試す前に各試みを検証する。
 4. 成果物を parse し比較する（JSON を sqlite に、diff を取る）。「不明瞭」や誤った surface は合格ではない。フラグを立てる。
 5. PR で測定結果を引用する。
-6. `/verification-loop` を実行し、`/pr-create` で PR を開く。
+6. `/toshipon-mode:verification-loop` を実行し、`/toshipon-mode:pr-create` で PR を開く。
 
 web surface では、**web-perf** skill が Core Web Vitals の取得と render-blocking analysis を担う。step 1 と 3 の driver として使う。
 

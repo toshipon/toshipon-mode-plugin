@@ -11,6 +11,6 @@
 5. 挙動を保存した小さなステップで動かし、それぞれで pin を green に保つ。API の reshape では、すべての呼び出し元を同じ wave で移行し、古い API を削除する。互換性のための shim も、新旧並行の path もなし。すべての rename を実際のファイルに対してスポットチェックする。rename は文字列、prose、back-reference の中の使用箇所を静かに見落とす。多くのファイルにまたがる機械的な編集は、codemod か、Agent tool への委譲で行う（純粋に機械的な sweep には `model: "haiku"`、判断が必要な場合は `model: "sonnet"`）。委譲には具体的なスコープ（ファイルパス、動かす名前、保持する挙動）を添える。それ以外は、SKILL.md の Delegation 節にある「委譲するか自分でやるか」で決める。
 6. 「コンパイルが通る」ではなく、実際の成果物で挙動が変わっていないことを証明する（[prove-it-works](../references/principles/prove-it-works.md)）。より大きな reshape では equivalence check を実行する。旧と新の出力を diff する script、新しいコードに対して再生される記録済みの baseline、または関連する driver skill を通した一致する surface での smoke run。
 7. 変更が見合うことを確認する。成功の尺度は reader load の削減である（[minimize-reader-load](../references/principles/minimize-reader-load.md)）。質問と答えの間のレイヤーが減る、隠れた状態が減る、2 つ目の consumer を持たない間接性が減る。diff がどこかで reader load を下げていないなら、revert する。
-8. ストーリーを語る小さく順序付けた commit にリベースする。引き算の commit、そして reshape、そして follow-on cleanup があれば、それぞれが 1 回の revert で元に戻せるようにする。[sequence-verifiable-units](../references/principles/sequence-verifiable-units.md) で形作り、各挙動保存スライスを次に進む前に green に保つ。`/verification-loop` を実行し、`/pr-create` で PR を開く。
+8. ストーリーを語る小さく順序付けた commit にリベースする。引き算の commit、そして reshape、そして follow-on cleanup があれば、それぞれが 1 回の revert で元に戻せるようにする。[sequence-verifiable-units](../references/principles/sequence-verifiable-units.md) で形作り、各挙動保存スライスを次に進む前に green に保つ。`/toshipon-mode:verification-loop` を実行し、`/toshipon-mode:pr-create` で PR を開く。
 
 **Reply:** 変わった構造、それを保持するために使った pin、equivalence の証明、reader-load の差分、出荷したものと revert したもの。新しい挙動はなし。

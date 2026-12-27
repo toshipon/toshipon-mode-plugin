@@ -97,7 +97,7 @@ Issues to fix:
 
 ```
 verification-loop を回して
-/verification-loop
+/toshipon-mode:verification-loop
 ```
 
 toshipon-mode の Bug fix / Feature / Refactoring / Perf issue playbook は、PR を開く直前にこの skill を呼ぶ。

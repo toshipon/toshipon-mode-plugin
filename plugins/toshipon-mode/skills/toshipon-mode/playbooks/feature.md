@@ -14,7 +14,7 @@
 6. 一致する surface で検証する。「不明瞭」や誤った surface は合格ではない。フラグを立てる。
 7. 小さく順序付けた commit にリベースする。follow-up は stack する。[sequence-verifiable-units](../references/principles/sequence-verifiable-units.md) を使い、各小さな unit をビルドし、検証し、commit してから次に進む。構造変更と動作変更は `${CLAUDE_PLUGIN_ROOT}/skills/commit-rules/SKILL.md` に従い別々の commit に保つ。
 8. 設計に議論の余地がある場合は、出荷前に `interrogate` する。
-9. `/verification-loop` を実行し、`/pr-create` で PR を開く。
+9. `/toshipon-mode:verification-loop` を実行し、`/toshipon-mode:pr-create` で PR を開く。
 
 コードが結合した作業（1 つの feature、1 つの migration）は、checkpoint をインラインに持つ単一の owner に渡し、その owner が blocking phase の後に内部で fan out する。親レベルの fan-out は、独立した成果物を生む slice（監査、subsystem 横断の調査、競合する実験）向けである。checkpoint は phase の境界で書き直す。interrupt を連鎖させるのではなく、新しい owner を spawn する。
 

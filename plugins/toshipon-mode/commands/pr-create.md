@@ -18,7 +18,7 @@ description: Git 変更分析に基づく自動 PR 作成
 
 ## 手順
 
-1. `/sync-main` でベースブランチの最新を取り込む。
+1. `/toshipon-mode:sync-main` でベースブランチの最新を取り込む。
 2. ブランチを確かめる。ベースブランチにいるなら `{type}-{subject}` の名前で切る（例: `feat-user-profile`、`fix-login-error`）。
 3. 未 commit の変更があれば、`git status` と `git diff` を読み、この PR に入れるファイルだけを名指しで stage する。無関係な変更や秘密情報を巻き込まないよう、`git add .` は使わない。メッセージは `{type}: {description}` とし、commit の分け方は commit-rules skill に従う。
 4. ブランチ全体の変更を読む。commit した後は `git diff --cached` が空になるので、ベースとの差分を見る。
@@ -63,7 +63,7 @@ description: Git 変更分析に基づく自動 PR 作成
    gh api repos/{owner}/{repo}/issues/<number>/labels --raw-field 'labels[]=<label>'
    ```
 
-9. PR の URL、付けたラベル、CI の状況（`/check-github-ci`）、「理由は未記録」と書いた判断を報告する。
+9. PR の URL、付けたラベル、CI の状況（`/toshipon-mode:check-github-ci`）、「理由は未記録」と書いた判断を報告する。
 
 ## 使い分け
 

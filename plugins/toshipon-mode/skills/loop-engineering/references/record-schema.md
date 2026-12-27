@@ -465,6 +465,8 @@ CREATE TABLE loop_ticks (
 );
 ```
 
-ここに verdict・metric・仮説を入れてはいけない。判断の置き場所は git だけである。`moved` と
-`action` は journal の diff から導出する。エージェントの最終メッセージからは取らない。ship したと
+ここに verdict・metric・仮説を入れてはいけない。それらは record の置き場所（既定は git、
+`records_pull` と `records_push` を設定した repo では外部の記録面）だけに置く。`moved` と `action` は
+journal の差分（既定は git の diff、外部の記録面なら pull した写しとの差分）から導出する。
+エージェントの最終メッセージからは取らない。ship したと
 言って何も残さなかった tick は `moved=0` で閉じる。

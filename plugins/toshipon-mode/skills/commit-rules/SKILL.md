@@ -44,7 +44,7 @@ description: コミット規約と変更管理のガイドライン
 
 | タイミング | 実行方法 |
 |------------|----------|
-| 作業開始前 | `/sync-main` を実行 |
-| PR 作成前 | `/sync-main` を実行（`/pr-create` の最初の手順） |
+| 作業開始前 | `/toshipon-mode:sync-main` を実行 |
+| PR 作成前 | `/toshipon-mode:sync-main` を実行（`/toshipon-mode:pr-create` の最初の手順） |
 
 コンフリクトが起きたら、他の作業より先に解消する。PR を作るのは解消した後にする。
