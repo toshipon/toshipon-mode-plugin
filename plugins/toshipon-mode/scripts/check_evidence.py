@@ -10,7 +10,7 @@ import hashlib
 import json
 import re
 import sys
-from datetime import datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 SCHEMA = (
@@ -54,23 +54,35 @@ def check_artifact(root, artifact):
     return None
 
 
-def check(manifest, root, head, environment):
-    """Every reason to refuse the manifest. Empty means accepted."""
+def check(manifest, root, head, environment, policy, today):
+    """(every reason to refuse the manifest, IDs of the checks an exception let through)."""
     datetime.fromisoformat(manifest["observed_at"].replace("Z", "+00:00"))
     checks = unique(manifest["checks"], "check")
-    problems = []
+    exceptions = unique(policy["exceptions"], "exception")
+    last_day = {key: date.fromisoformat(e["expires_on"]) for key, e in exceptions.items()}
+    required = set(policy["required_checks"])
+    problems, used = [], []
     if manifest["head_sha"] != head:
         problems.append(problem("stale_head", manifest["head_sha"]))
     if manifest["environment"] != environment:
         problems.append(problem("environment_mismatch", manifest["environment"]))
+    problems += [problem("check_missing", key) for key in sorted(required - checks.keys())]
     for key, item in checks.items():
-        if item["status"] in REFUSED_STATUS:
-            problems.append(problem(REFUSED_STATUS[item["status"]], key))
+        code = REFUSED_STATUS.get(item["status"])
+        if item["status"] == "NOT_APPLICABLE" and key in required:
+            code = "check_not_run"
+        # An exception accepts that a check did not run. It never accepts a failure.
+        if code == "check_not_run" and key in exceptions:
+            code = "exception_expired" if last_day[key] < today else None
+            if code is None:
+                used.append(key)
+        if code:
+            problems.append(problem(code, key))
         for artifact in item.get("artifacts", []):
             code = check_artifact(root, artifact)
             if code:
                 problems.append(problem(code, f"{key}: {artifact['path']}"))
-    return problems
+    return problems, used
 
 
 def main():
@@ -78,14 +90,20 @@ def main():
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--head", required=True, help="commit the evidence must describe (40 hex)")
     parser.add_argument("--environment", required=True, help="environment it must describe")
+    parser.add_argument("--policy", type=Path, help="required checks and accepted exceptions")
     args = parser.parse_args()
     try:
         if not re.fullmatch(r"[0-9a-f]{40}", args.head):
             raise ValueError("--head must be a full commit SHA")
         manifest = load(args.manifest, "manifest")
+        policy = {"required_checks": [], "exceptions": []}
+        if args.policy:
+            policy = load(args.policy, "policy")
         root = args.manifest.resolve().parent
-        problems = check(manifest, root, args.head, args.environment)
-        report = {"status": "REFUSED" if problems else "ACCEPTED", "problems": problems}
+        today = datetime.now(timezone.utc).date()
+        problems, used = check(manifest, root, args.head, args.environment, policy, today)
+        status = "REFUSED" if problems else "ACCEPTED"
+        report = {"status": status, "problems": problems, "exceptions_used": used}
     except (ImportError, OSError, ValueError, RecursionError) as e:
         report = {"status": "INVALID", "error": f"{type(e).__name__}: {e}"}
     print(json.dumps(report, ensure_ascii=False))

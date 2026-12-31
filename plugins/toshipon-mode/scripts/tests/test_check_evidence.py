@@ -7,9 +7,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from datetime import date
 from pathlib import Path
 
 SCRIPT = Path(__file__).resolve().parents[1] / "check_evidence.py"
+sys.path.insert(0, str(SCRIPT.parent))
+import check_evidence  # noqa: E402
+
 HEAD, OLD = "a" * 40, "b" * 40
 LOG = b"HTTP/1.1 401 Unauthorized\n"
 
@@ -66,7 +70,9 @@ class CheckEvidence(unittest.TestCase):
         self.assertEqual((exit_code, report["status"]), (2, "INVALID"), report)
 
     def test_evidence_of_this_head_and_environment_is_accepted(self):
-        self.assertEqual(self.run_check(), (0, {"status": "ACCEPTED", "problems": []}))
+        self.assertEqual(
+            self.run_check(), (0, {"status": "ACCEPTED", "problems": [], "exceptions_used": []})
+        )
 
     def test_evidence_of_another_commit_is_refused(self):
         self.manifest["head_sha"] = OLD
@@ -121,6 +127,69 @@ class CheckEvidence(unittest.TestCase):
                 saved, self.manifest = self.manifest, {**self.manifest, **change}
                 self.assert_invalid()
                 self.manifest = saved
+
+    def policy(self, *exceptions, required=("expired-token",)):
+        value = {"schema_version": 1, "required_checks": [*required], "exceptions": [*exceptions]}
+        path = self.root / "policy.json"
+        path.write_text(json.dumps(value), encoding="utf-8")
+        return ("--policy", str(path))
+
+    def exception(self, expires_on):
+        return {
+            "id": "expired-token",
+            "reason": "staging の権限を申請中",
+            "accepted_by": "owner",
+            "expires_on": expires_on,
+        }
+
+    def test_a_required_check_must_be_recorded(self):
+        self.assertEqual(self.run_check(*self.policy())[0], 0)
+        self.assert_refused("check_missing", *self.policy(required=("expired-token", "restore")))
+
+    def test_a_required_check_cannot_be_declared_not_applicable(self):
+        self.manifest["checks"] = [self.not_passed("expired-token", "NOT_APPLICABLE")]
+        self.assertEqual(self.run_check()[0], 0)
+        self.assert_refused("check_not_run", *self.policy())
+
+    def test_an_accepted_exception_covers_a_check_that_did_not_run_and_is_reported(self):
+        self.manifest["checks"] = [self.not_passed("expired-token", "NOT_RUN")]
+        exit_code, report = self.run_check(*self.policy(self.exception("9999-12-31")))
+        self.assertEqual((exit_code, report["status"]), (0, "ACCEPTED"), report)
+        self.assertEqual(report["exceptions_used"], ["expired-token"])
+
+    def test_an_expired_exception_is_refused(self):
+        self.manifest["checks"] = [self.not_passed("expired-token", "NOT_RUN")]
+        self.assert_refused("exception_expired", *self.policy(self.exception("2020-01-01")))
+
+    def test_an_exception_holds_through_its_last_day(self):
+        self.manifest["checks"] = [self.not_passed("expired-token", "NOT_RUN")]
+        policy = {
+            "required_checks": ["expired-token"],
+            "exceptions": [self.exception("2026-01-02")],
+        }
+        for day, codes in ((2, []), (3, ["exception_expired"])):
+            problems, _ = check_evidence.check(
+                self.manifest, self.root, HEAD, "staging", policy, date(2026, 1, day)
+            )
+            self.assertEqual([p["code"] for p in problems], codes)
+
+    def test_an_exception_does_not_cover_a_failure_or_an_unrecorded_check(self):
+        policy = self.policy(self.exception("9999-12-31"))
+        self.manifest["checks"] = [self.not_passed("expired-token", "FAIL")]
+        self.assert_refused("check_failed", *policy)
+        self.manifest["checks"] = [self.passed("other")]
+        self.assert_refused("check_missing", *policy)
+
+    def test_a_policy_that_does_not_fit_the_schema_is_invalid(self):
+        twice = self.exception("9999-12-31")
+        for exceptions, required in (
+            ([], ()),
+            ([self.exception("2026-02-30")], ("expired-token",)),
+            ([twice, twice], ("expired-token",)),
+        ):
+            with self.subTest(exceptions=exceptions, required=required):
+                self.assert_invalid(*self.policy(*exceptions, required=required))
+        self.assert_invalid("--policy", str(self.root / "absent.json"))
 
     def test_an_empty_head_from_the_ci_event_is_invalid(self):
         self.assert_invalid(head="")
