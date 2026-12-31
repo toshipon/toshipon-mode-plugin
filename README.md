@@ -124,7 +124,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 
 ### Hooks
 
-- `SessionStart`（`hooks/session-start.sh`）: engineering principles の index（`skills/toshipon-mode/references/principles/INDEX.md`）を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の絶対パスと一緒に毎セッションの context に入れます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則が届きます。不要なら plugin を無効にしてください。出力は約 7,600 文字で、SessionStart の上限（10,000 文字）に収まることを `hooks/session-start-selftest.sh` が確かめます。
+- `SessionStart`（`hooks/session-start.sh`）: engineering principles の名前と file 名の一覧を、原則本文と関連資料（common/performance.md、agents.md、security.md、contexts/）の場所と一緒に毎セッションの context に入れます。一覧は `skills/toshipon-mode/references/principles/INDEX.md` から取り出します。各原則の要約と使う場面は出力せず、`INDEX.md` にだけ置きます。compact・clear・resume の後にも入れ直します。`~/.claude/CLAUDE.md` から原則のコピーを `@` import しなくても、plugin を有効にしたすべてのセッションに原則の一覧が届きます。不要なら plugin を無効にしてください。全原則が載ることと、出力が plugin の path を除いて 2,000 byte 未満であることを `hooks/session-start-selftest.sh` が確かめます。
 
 ## 外部参照している skill（未収録）
 
