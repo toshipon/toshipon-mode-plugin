@@ -27,4 +27,71 @@ PR 本文の検証の節に、次の表を置く。列の名前と順序は変�
 - 静的検査（型、lint、unit test）の結果は、表と別に 1 行でまとめてよい。
 - 秘密・個人情報・内部識別子は、PR の公開範囲に応じて除く。
 
-この規則は agent への指示であり、CI による強制はしない。
+## 証跡を機械で検査する
+表の内容を JSON にしておくと、`${CLAUDE_PLUGIN_ROOT}/scripts/check_evidence.py` が、対象の変更に合わない証跡を拒む。形は [verification-evidence.schema.json](verification-evidence.schema.json) に従い、`checks` の 1 件が表の 1 行にあたる。使うのは、リポジトリがこの検査を求めているときだけでよい。
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/check_evidence.py" <証跡の directory>/manifest.json \
+  --head "$(git rev-parse HEAD)" --environment staging
+```
+
+- 拒むのは、別の commit の証跡（`stale_head`）、別の環境の証跡（`environment_mismatch`）、証跡 file の欠落・改変・directory の外への参照（`artifact_*`）、失敗（`check_failed`）、未実行（`check_not_run`）である。exit code は 0 が合格、1 が拒否、2 が入力の誤りで、0 以外は通さない。
+- PASS には実測と、sha256 を付けた証跡 file が 1 つ以上要る。それ以外の状態には理由が要る。
+- 証跡は commit に含めない。含めると head が変わり、記録した commit と合わなくなる。
+- 検査に `jsonschema` が要る（`${CLAUDE_PLUGIN_ROOT}/scripts/requirements.txt`）。無ければ exit 2 になる。
+- 分かるのは記録が変更に合うことだけで、記録が本当かは分からない。秘密が入っていないことも見ない。
+- IaC の承認からデプロイまでの記録は、sre-harness の `iac validate` で検査する。
+
+### CI で必須にする
+必須の検査と、人が認めた例外は、リポジトリの `.github/evidence-policy.json` に書き、`--policy` で渡す。例外の項目は `context-freshness-check` の `accepted-gaps.json` と同じである。
+
+```json
+{
+  "schema_version": 1,
+  "required_checks": ["expired-token", "db-reconnect"],
+  "exceptions": [
+    { "id": "db-reconnect", "reason": "staging の権限を申請中", "accepted_by": "<承認した人>", "expires_on": "2026-01-31" }
+  ]
+}
+```
+
+- 必須の検査は、manifest に無ければ `check_missing`、NOT_APPLICABLE なら `check_not_run` で拒む。
+- 例外が認めるのは未実行だけで、失敗と記録漏れは認めない。`expires_on` の日（UTC）を過ぎると `exception_expired` で拒む。
+- policy は base branch から読む。PR の側から読むと、PR が自分で例外を足せる。
+- `--head` には PR の head を渡す。`pull_request` の `GITHUB_SHA` は merge commit なので、証跡の commit と合わない。
+
+既存の CI に足す job の例を示す。`<...>` はリポジトリに合わせる。
+
+```yaml
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  evidence:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<commit SHA>
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: head
+      - run: <検証を動かし、$RUNNER_TEMP/evidence に manifest.json と証跡を書くコマンド>
+        working-directory: head
+      - uses: actions/checkout@<commit SHA>
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/checkout@<commit SHA>
+        with:
+          repository: toshipon/toshipon-mode-plugin
+          ref: <この plugin の commit SHA>
+          path: tool
+      - run: python3 -m venv "$RUNNER_TEMP/venv" && "$RUNNER_TEMP/venv/bin/pip" install -r tool/plugins/toshipon-mode/scripts/requirements.txt
+      - run: >-
+          "$RUNNER_TEMP/venv/bin/python" tool/plugins/toshipon-mode/scripts/check_evidence.py
+          "$RUNNER_TEMP/evidence/manifest.json" --head "$HEAD_SHA" --environment ci
+          --policy base/.github/evidence-policy.json
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+```
+
+merge を実際に止めるのは、この job を必須にする branch の保護設定である。workflow、検証コマンド、policy を PR が書き換えることは、この検査では防げない。CODEOWNERS などで人の review を必須にする。PR のコードを動かす job に secret や書き込み権限を渡さず、`pull_request_target` で動かさない。

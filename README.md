@@ -120,6 +120,7 @@ APM は plugin を skill・command・agent に分解して配置するので、`
 ### Scripts
 
 - `sync-main-branch.sh`: `/toshipon-mode:sync-main` コマンドが呼び出す、メインブランチ同期の実処理です。
+- `check_evidence.py`: 検証の証跡（JSON）が、対象の commit と環境に合い、欠落や改変が無いことを検査します。必須の検査と、期限つきの例外も指定できます。
 
 ### Hooks
 

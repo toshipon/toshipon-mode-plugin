@@ -16,6 +16,8 @@ argument-hint: "[EH-NNNN | P-NNNN]"
 
 suite を使えるようにするのは人である（`evolve suite-approve --reviewer <人の名前>`）。内容の hash が記録され、ケース・runner・改善条件・分割のどれを変えても、再承認するまで比較は拒否される。agent は suite を編集しない。変更が必要なら理由を添えて人に依頼する。
 
+別のリポジトリの benchmark も runner から呼べる。benchmark、モデル、CLI の版の固定と、回帰の見方は、README の「外部の benchmark で、版を固定して比べる」に従う。
+
 holdout ケースは仮説と候補を作る材料にしない。読まない。仮説の文面に holdout ケースの ID があると登録は拒否される。
 
 ## 手順

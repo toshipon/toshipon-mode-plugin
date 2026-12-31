@@ -51,6 +51,8 @@ IaC の差分は、ファイルの diff ではなく**レンダリング後の�
 
 Ruby では、変更した model / controller / job に対応する spec を `bundle exec rspec <path>` で回す。Go では `go test ./... -run <Pattern>` で絞ってから全体を回す。カバレッジの数値目標はリポジトリの規約に従う。規約が無ければ、変更した分岐がテストで踏まれているかを diff と突き合わせて述べる。
 
+リポジトリに `.github/evidence-policy.json` があれば、検証の証跡も [verification evidence](../toshipon-mode/references/verification-evidence.md) の `check_evidence.py` で検査する。`--policy` には `origin/<default>` の版を渡す。exit code が 0 以外なら NOT READY とし、証跡や policy を書き換えて通さず、検証をやり直す。
+
 ## Step 5. 秘密情報とデバッグ残骸
 
 ```bash
@@ -81,6 +83,7 @@ Build:     PASS | FAIL | n/a
 Types:     PASS | FAIL (X errors, trunk: Y) | n/a
 Lint:      PASS | FAIL (X warnings) | n/a
 Tests:     PASS | FAIL (X/Y passed) | PARTIAL (変更分のみ、全体は CI)
+Evidence:  PASS (例外 X 件) | FAIL (<code>) | n/a (no policy)
 IaC diff:  PASS (置換・削除なし) | REVIEW (置換 X / 削除 Y) | n/a
 Secrets:   PASS | FAIL (X hits)
 Diff:      X files changed, 意図しないファイル: なし | <一覧>
