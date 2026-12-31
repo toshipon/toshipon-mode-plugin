@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:toshipon-mode:verification-evidence",
+  "title": "Verification evidence: what was checked, on which commit, in which environment",
+  "$ref": "#/$defs/manifest",
+  "$defs": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$" },
+    "manifest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["schema_version", "head_sha", "environment", "observed_at", "checks"],
+      "properties": {
+        "schema_version": { "const": 1 },
+        "head_sha": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+        "environment": { "$ref": "#/$defs/text" },
+        "observed_at": {
+          "description": "RFC 3339 with an offset. The script also refuses impossible dates.",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\d(Z|[+-]\\d\\d:\\d\\d)$"
+        },
+        "checks": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/check" } }
+      }
+    },
+    "check": {
+      "description": "One row of the table in verification-evidence.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "requirement", "operation", "expected", "status"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "requirement": { "$ref": "#/$defs/text" },
+        "operation": { "$ref": "#/$defs/text" },
+        "expected": { "$ref": "#/$defs/text" },
+        "observed": { "$ref": "#/$defs/text" },
+        "status": { "enum": ["PASS", "FAIL", "BLOCKED", "NOT_RUN", "NOT_APPLICABLE"] },
+        "reason": { "$ref": "#/$defs/text" },
+        "artifacts": { "type": "array", "items": { "$ref": "#/$defs/artifact" } }
+      },
+      "if": { "properties": { "status": { "const": "PASS" } } },
+      "then": {
+        "required": ["observed", "artifacts"],
+        "properties": { "artifacts": { "minItems": 1 } }
+      },
+      "else": { "required": ["reason"] }
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "sha256"],
+      "properties": {
+        "path": { "description": "Relative to the manifest.", "$ref": "#/$defs/text" },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    }
+  }
+}
