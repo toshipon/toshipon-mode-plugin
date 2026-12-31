@@ -1,5 +1,5 @@
 {
-  "description": "Inject the toshipon-mode engineering principles index into every session",
+  "description": "Inject the names and file names of the toshipon-mode engineering principles into every session",
   "hooks": {
     "SessionStart": [
       {

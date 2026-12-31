@@ -7,7 +7,7 @@ description: 非自明なタスクの標準エントリポイント。playbook �
 
 ## Non-negotiables
 
-**あらゆる複数ステップのタスクは、適用する principle の本文を読む項目を先頭に置いた todolist から始める。** 選ぶ元は [`references/principles/INDEX.md`](references/principles/INDEX.md) である。SessionStart hook が毎セッションの context に入れているので、見当たらないときだけ読む。principles はここでの trigger すべての根拠になる。返信では、判断を形作った principles と、それぞれが変えた具体的な選択を挙げる。principle ごとに 1 文あれば両方を伝えられる。正当化は作業の中に置き、返信には置かない。判断の裏付けがない引用は、その principle のファイルを読み飛ばした証拠である。引用は、そのルールが実際に導いた選択にたどれなければならない。
+**あらゆる複数ステップのタスクは、適用する principle の本文を読む項目を先頭に置いた todolist から始める。** 選ぶ元は [`references/principles/INDEX.md`](references/principles/INDEX.md) である。作業の始めに読む。SessionStart hook が context に入れるのは名前と file 名だけで、使う場面は INDEX.md にしかない。principles はここでの trigger すべての根拠になる。返信では、判断を形作った principles と、それぞれが変えた具体的な選択を挙げる。principle ごとに 1 文あれば両方を伝えられる。正当化は作業の中に置き、返信には置かない。判断の裏付けがない引用は、その principle のファイルを読み飛ばした証拠である。引用は、そのルールが実際に導いた選択にたどれなければならない。
 
 残りの trigger:
 
